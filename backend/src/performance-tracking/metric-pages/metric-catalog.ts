@@ -296,11 +296,11 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     missing: ['Follow-ups in Teams chat or calls are not seen.'],
   },
   O4: {
-    definition: 'QA escalations to the PM that could have been avoided, per 10 of your QA rounds decided this week.',
+    definition: 'How often QA had to go to the PM about your task for a reason you could have avoided.',
     measured: [
-      'Counts: escalations where QA picked a reason marked as avoidable.',
-      'Divided by your QA rounds decided this week (Pass, Test failed, Not ready or Escalated), then times 10.',
-      'Example: 1 avoidable escalation in 5 rounds = 1 ÷ 5 × 10 = 2. Lower is better.',
+      'Counts QA escalations with an "avoidable" reason.',
+      'Shown per 10 QA checks of your tasks this week.',
+      'Example: 1 avoidable escalation in 5 QA checks = 2 per 10. Lower is better.',
     ],
     automation: 'depends',
     dependsOn: 'QA decisions, and QA picking an escalation reason.',
@@ -354,7 +354,7 @@ const T = `SELECT id FROM project_tasks WHERE "tenantId" = $1 AND "projectId" = 
 export const CAPTURE_SOURCES: Record<string, { label: string; sql: string }> = {
   qaVerdicts: { label: 'QA verdicts given', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status IN ('approved', 'rejected', 'not_ready', 'escalated') AND "reviewedAt" >= $3` },
   qaPasses: { label: 'QA Passes', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'approved' AND "reviewedAt" >= $3` },
-  qaPending: { label: 'QA rounds still waiting for a verdict (all time)', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'pending' AND $3::timestamptz IS NOT NULL` },
+  qaPending: { label: 'QA checks still waiting for a verdict (all time)', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'pending' AND $3::timestamptz IS NOT NULL` },
   passByStatus: { label: 'Tasks moved to Pass by a plain status change (not a QA verdict)', sql: `SELECT count(*)::int AS n FROM task_status_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "toStatus" = 'Pass' AND "occurredAt" >= $3` },
   assignments: { label: 'Assignments recorded', sql: `SELECT count(*)::int AS n FROM task_commitment_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND kind = 'assigned' AND "occurredAt" >= $3` },
   dueDateEvents: { label: 'Due date events recorded', sql: `SELECT count(*)::int AS n FROM task_commitment_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND kind IN ('due_set', 'due_changed', 'due_cleared', 'due_committed') AND "occurredAt" >= $3` },
