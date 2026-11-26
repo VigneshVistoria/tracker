@@ -1,5 +1,5 @@
 import { bandScore } from '../src/performance-tracking/scorecard/scoring';
-import { BANDED_METRICS, bandsProblem, scoreWithBands, seedBands } from '../src/performance-tracking/metric-pages/metric-catalog';
+import { BANDED_METRICS, CAPTURE_SOURCES, METRIC_TEXT, PAGE_METRICS, bandsProblem, scoreWithBands, seedBands } from '../src/performance-tracking/metric-pages/metric-catalog';
 import { TRACKING_METRICS } from '../src/performance-tracking/metrics/tracking-metrics';
 
 // CC-009 Part B (26-11-2026): per-metric bands 0-5, seeded from the shared
@@ -48,5 +48,18 @@ describe('Metric pages - per-metric bands (pure)', () => {
     expect(bandsProblem('D2', [95, null, 70, 50, 30])).toMatch(/numbers/);
     expect(bandsProblem('O5', [0, 1, 2, 3, null])).toMatch(/never scored|not scored/);
     expect(bandsProblem('L1', [95, 85, 70, 50, null])).toMatch(/not scored/);
+  });
+
+  // CC-011 (26-11-2026): the D1/Q1/Q2 pages returned 500 - qaPending used
+  // only $1 and $2 but is always given 3 parameters.
+  it('every data-capture query uses exactly $1, $2 and $3; every page source exists', () => {
+    for (const [key, src] of Object.entries(CAPTURE_SOURCES)) {
+      expect([key, [...new Set(src.sql.match(/\$\d+/g))].sort()]).toEqual([key, ['$1', '$2', '$3']]);
+    }
+    for (const code of PAGE_METRICS) {
+      const text = METRIC_TEXT[code];
+      expect([code, !!text]).toEqual([code, true]);
+      for (const key of text!.sources) expect([code, key, !!CAPTURE_SOURCES[key]]).toEqual([code, key, true]);
+    }
   });
 });

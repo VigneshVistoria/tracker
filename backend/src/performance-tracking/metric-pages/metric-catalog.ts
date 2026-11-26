@@ -288,12 +288,15 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
 };
 
 // Data-capture counts for one project since go-live. $1 tenant, $2
-// project, $3 go-live. Label + SQL returning one row { n }.
+// project, $3 go-live. Label + SQL returning one row { n }. EVERY query
+// must use all of $1, $2 and $3 - Postgres refuses a query given more
+// parameters than it uses (CC-011: qaPending used only $1-$2, so the D1,
+// Q1 and Q2 pages returned 500). test/metric-pages.spec.ts checks this.
 const T = `SELECT id FROM project_tasks WHERE "tenantId" = $1 AND "projectId" = $2 AND "dependencyTicketId" IS NULL AND "designHandoverId" IS NULL`;
 export const CAPTURE_SOURCES: Record<string, { label: string; sql: string }> = {
   qaVerdicts: { label: 'QA verdicts given', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status IN ('approved', 'rejected', 'not_ready', 'escalated') AND "reviewedAt" >= $3` },
   qaPasses: { label: 'QA Passes', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'approved' AND "reviewedAt" >= $3` },
-  qaPending: { label: 'QA rounds still waiting for a verdict (all time)', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'pending'` },
+  qaPending: { label: 'QA rounds still waiting for a verdict (all time)', sql: `SELECT count(*)::int AS n FROM task_qa_reviews WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "reviewType" = 'qa' AND status = 'pending' AND $3::timestamptz IS NOT NULL` },
   passByStatus: { label: 'Tasks moved to Pass by a plain status change (not a QA verdict)', sql: `SELECT count(*)::int AS n FROM task_status_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND "toStatus" = 'Pass' AND "occurredAt" >= $3` },
   assignments: { label: 'Assignments recorded', sql: `SELECT count(*)::int AS n FROM task_commitment_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND kind = 'assigned' AND "occurredAt" >= $3` },
   dueDateEvents: { label: 'Due date events recorded', sql: `SELECT count(*)::int AS n FROM task_commitment_events WHERE "tenantId" = $1 AND "taskId" IN (${T}) AND kind IN ('due_set', 'due_changed', 'due_cleared', 'due_committed') AND "occurredAt" >= $3` },
