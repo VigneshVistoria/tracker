@@ -302,6 +302,11 @@ export interface TrackingMetricsInput {
   // counted (countedTaskIds etc.). Off for the nightly run - its stored
   // details stay exactly as before.
   evidence?: boolean;
+  // CC-010 (26-11-2026, Weekly figures only): D2 groups an assignment by
+  // its DEADLINE day (dueBy) instead of when it was assigned, so a Friday-
+  // Sunday assignment (deadline Monday) counts in the week of that Monday
+  // instead of in no week at all. Off for the nightly run (unchanged).
+  d2ByDeadline?: boolean;
   thresholds: PerformanceTrackingThresholds;
   people: number[];
   tasks: TmTask[];
@@ -664,7 +669,12 @@ export function computeTrackingMetrics(input: TrackingMetricsInput): TrackingMet
     // B4: a date set by the assignee is re-judged against their own
     // working days (the Non-Compliance engine uses the team calendar).
     const coverage = (input.onTimeItems.get(userId) ?? [])
-      .filter((i) => tasks.has(i.taskId) && inWindow(i.assignedAt))
+      .filter((i) =>
+        tasks.has(i.taskId) &&
+        (input.d2ByDeadline
+          ? i.dueBy >= windowFrom && i.dueBy <= snapshotDate && i.assignedAt.getTime() >= input.trackingSince.getTime()
+          : inWindow(i.assignedAt)),
+      )
       .map((i) => {
         if (!input.workingDaysFor || input.dueDateWorkingDays === undefined || !i.setAt || (i.outcome !== 'on_time' && i.outcome !== 'late')) return i;
         const { deadline } = commitmentDeadline(i.assignedAt, input.dueDateWorkingDays, cal);

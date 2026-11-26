@@ -161,6 +161,7 @@ export class TrackingMetricsService {
       thresholds,
       people,
       evidence: true,
+      d2ByDeadline: true,
       ...input,
     });
     // Same "who is in this project" rule as the nightly rows.

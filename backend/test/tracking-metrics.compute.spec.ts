@@ -141,6 +141,32 @@ describe('Performance Tracking B2 metrics (compute)', () => {
     expect(get(result, 10, 'D2')).toMatchObject({ value: 50, numerator: 1, denominator: 2 });
   });
 
+  it('D2 (CC-010, Weekly figures): d2ByDeadline groups by the deadline day, so a Friday assignment counts in the week of its Monday deadline', () => {
+    const item = (taskId: number, assignedAt: string, dueBy: string, outcome: string) => ({ taskId, title: '', assignedAt: at(assignedAt), dueBy, setAt: null, setByUserId: 10, outcome, reconstructed: false });
+    const onTimeItems = new Map([
+      [
+        10,
+        [
+          item(1, '2026-11-06T09:00:00Z', '2026-11-09', 'on_time'), // Fri 06-11 -> deadline Mon 09-11
+          item(2, '2026-11-10T09:00:00Z', '2026-11-11', 'late'), // Tue -> Wed, same week
+          item(3, '2026-11-13T09:00:00Z', '2026-11-16', 'on_time'), // Fri 13-11 -> next week
+        ],
+      ],
+    ]) as any;
+    const week = { snapshotDate: '2026-11-15', windowDays: 7, onTimeItems };
+    const byAssigned = computeTrackingMetrics(input(week));
+    // Old rule: by assignment time - task 1 (assigned the week before) is lost.
+    // (In production the engine also drops task 3, whose deadline is after Sunday.)
+    expect((get(byAssigned, 10, 'D2').details as any).missed).toEqual([{ taskId: 2, outcome: 'late', dueBy: '2026-11-11' }]);
+    expect(get(byAssigned, 10, 'D2')).toMatchObject({ numerator: 1, denominator: 2 });
+    const byDeadline = computeTrackingMetrics(input({ ...week, d2ByDeadline: true }));
+    expect(get(byDeadline, 10, 'D2')).toMatchObject({ value: 50, numerator: 1, denominator: 2 });
+    expect((get(byDeadline, 10, 'D2').details as any).missed).toEqual([{ taskId: 2, outcome: 'late', dueBy: '2026-11-11' }]);
+    // The next week picks up the Friday 13-11 one.
+    const next = computeTrackingMetrics(input({ ...week, snapshotDate: '2026-11-22', d2ByDeadline: true }));
+    expect(get(next, 10, 'D2')).toMatchObject({ value: 100, numerator: 1, denominator: 1 });
+  });
+
   it('D3: the slipped task had a risk raised 4 working days before its date', () => {
     expect(get(result, 10, 'D3')).toMatchObject({ value: 100, numerator: 1, denominator: 1 });
     const late = computeTrackingMetrics(input({ thresholds: { ...PERFORMANCE_TRACKING_DEFAULTS, earlyWarningWorkingDays: 5 } }));
