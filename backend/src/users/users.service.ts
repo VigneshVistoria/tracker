@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { User, UserRole } from './user.entity';
 import { Project } from '../projects/project.entity';
@@ -59,6 +59,11 @@ export class UsersService {
   }
 
   // Used by the plain registration flow (no role/projects choice there).
+  // CC-018: stamp the first login (once; guarded so two logins can't race).
+  async markFirstLogin(userId: number, at = new Date()): Promise<void> {
+    await this.usersRepository.update({ id: userId, firstLoginAt: IsNull() }, { firstLoginAt: at });
+  }
+
   async create(email: string, passwordHash: string, tenantId: number, fullName?: string, role: UserRole = UserRole.DEVELOPER): Promise<User> {
     const user = this.usersRepository.create({ email, passwordHash, fullName, role, tenantId });
     return this.usersRepository.save(user);

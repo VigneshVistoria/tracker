@@ -14,6 +14,8 @@ import { METRIC_INFO, TrackingMetric, TrackingMetricRow } from '../metrics/track
 import { TrackingMetricsService } from '../metrics/tracking-metrics.service';
 import { METRIC_TEXT, automationFor } from '../metric-pages/metric-catalog';
 import { hiddenFromScorecard } from './scorecard.service';
+import { NO_ACCESS_TEXT, NoAccessReason, c3WithoutWeeksBeforeFirstLogin, c6From } from '../measured-access';
+import { weeklyDeadline } from '../../weekly-status/weekly-status';
 
 // Weekly figures (2026-11-24, the user's decisions): a Programme Manager
 // ONLY view of each person's RAW metric values for one completed Monday-
@@ -44,7 +46,8 @@ const infoOf = (m: WeeklyMetric) => (m === 'C6' ? C6_INFO : { metric: m, ...METR
 
 // ok = a value with enough data; small = a value from fewer items than the
 // minimum ("fewer than N items"); na = no data; off = C6 not on for the project.
-export type CellState = 'ok' | 'small' | 'na' | 'off';
+// 'no_access' (CC-018): the person is not measured - ../measured-access.ts.
+export type CellState = 'ok' | 'small' | 'na' | 'off' | 'no_access';
 export interface WeeklyCell {
   metric: WeeklyMetric;
   value: number | null;
@@ -142,7 +145,31 @@ export class WeeklyFiguresService {
     const { timeZone } = await this.metrics.getSettings(tenantId);
     const from = startOfDayInZone(monday, timeZone);
     const to = startOfDayInZone(addCalendarDays(monday, 7), timeZone);
-    const c6 = c6On ? await this.meetingAttendance.c6ByUser(tenantId, devIds, from, to) : new Map();
+    // CC-018: measured only with a login and the project assigned.
+    const noAccess = new Map<number, NoAccessReason>();
+    for (const id of devIds) {
+      if (!byId.get(id)!.firstLoginAt) noAccess.set(id, 'never_logged_in');
+      else if (!members.has(id)) noAccess.set(id, 'not_assigned');
+    }
+    const firstLogin = (id: number) => (byId.get(id)?.firstLoginAt ? new Date(byId.get(id)!.firstLoginAt!) : null);
+    const [deadlineRow] = await this.dataSource.query(
+      `SELECT "weeklyReportDeadlineDay" AS day, "weeklyReportDeadlineTime" AS time FROM performance_tracking_settings WHERE "tenantId" = $1`,
+      [tenantId],
+    );
+    const deadlineOf = (m: string) => weeklyDeadline(m, deadlineRow?.day ?? 4, deadlineRow?.time ?? '17:00', timeZone);
+    // C6: stand-ups before the first login are left out.
+    const c6 = new Map<number, any>();
+    if (c6On) {
+      const byStart = new Map<number, number[]>();
+      for (const id of devIds.filter((x) => !noAccess.has(x))) {
+        const start = c6From(from, firstLogin(id)).getTime();
+        byStart.set(start, [...(byStart.get(start) ?? []), id]);
+      }
+      for (const [start, ids] of byStart) {
+        if (start >= to.getTime()) continue;
+        for (const [id, s] of await this.meetingAttendance.c6ByUser(tenantId, ids, new Date(start), to)) c6.set(id, s);
+      }
+    }
 
     const c6Cell = (userId: number): WeeklyCell => {
       if (!c6On) return { metric: 'C6', value: null, numerator: null, denominator: null, sample: 0, state: 'off' };
@@ -161,11 +188,20 @@ export class WeeklyFiguresService {
     };
     const person = (userId: number) => {
       const u = byId.get(userId)!;
-      const mine = new Map(rows.filter((r) => r.userId === userId).map((r) => [r.metric, r]));
-      const cells = METRICS.map((m): WeeklyCell =>
-        m === 'C6' ? c6Cell(userId) : cellOf(mine.get(m), m),
+      const reason = noAccess.get(userId) ?? null;
+      const mine = new Map(
+        rows
+          .filter((r) => r.userId === userId && !reason)
+          .map((r) => [r.metric, r.metric === 'C3' ? c3WithoutWeeksBeforeFirstLogin(r, firstLogin(userId), deadlineOf) : r]),
       );
-      return { userId, name: u.fullName || u.email, email: u.email, role: u.role, cells, rows: mine };
+      const cells = METRICS.map((m): WeeklyCell =>
+        reason
+          ? { metric: m, value: null, numerator: null, denominator: null, sample: 0, state: 'no_access' }
+          : m === 'C6'
+            ? c6Cell(userId)
+            : cellOf(mine.get(m), m),
+      );
+      return { userId, name: u.fullName || u.email, email: u.email, role: u.role, noAccessReason: reason, cells, rows: mine };
     };
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
     const people = devIds.map((id) => person(id)).sort(byName);
@@ -336,6 +372,7 @@ export class WeeklyFiguresService {
 
 // Text for one cell (export; the screen formats the same way).
 export function formatCell(c: WeeklyCell, unit: string, minSample: number): string {
+  if (c.state === 'no_access') return NO_ACCESS_TEXT;
   if (c.state === 'off') return 'C6 not switched on';
   if (c.state === 'na') return 'n/a';
   // One decimal, like the screen (frontend/lib/weeklyFigures.js).

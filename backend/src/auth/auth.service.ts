@@ -129,6 +129,8 @@ export class AuthService {
     if (!passwordMatches) {
       throw new UnauthorizedException('Invalid email or password');
     }
+    // CC-018: Performance Tracking measures a person only after this.
+    if (!user.firstLoginAt) await this.usersService.markFirstLogin(user.id);
 
     return this.buildAuthResponse(user, tenantId);
   }

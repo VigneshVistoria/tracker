@@ -93,6 +93,12 @@ export class User {
   @Column({ type: 'varchar', length: 100, nullable: true })
   githubLogin: string | null;
 
+  // CC-018 (26-11-2026): the first password login (migrations/2026-11-
+  // first-login.sql backfilled it from sessions and the audit log). NULL =
+  // never logged in - not measured by Performance Tracking.
+  @Column({ type: 'timestamptz', nullable: true })
+  firstLoginAt: Date | null;
+
   // The projects this user is allowed to see/work in.
   @ManyToMany(() => Project)
   @JoinTable({ name: 'user_projects' })

@@ -246,7 +246,7 @@ export type C6Breakdown = ReturnType<typeof c6Summary>['details'];
 //  phase 'baseline' = the person's C6 projects are all still in Baseline.
 export function applyC6<
   Card extends {
-    state: 'baseline' | 'scored' | 'not_enough_data';
+    state: 'baseline' | 'scored' | 'not_enough_data' | 'no_access';
     overall: number | null;
     competencies: Array<{ key: string; label: string; score: number | null }>;
     metrics: Array<{ metric: string; score: number | null }>;

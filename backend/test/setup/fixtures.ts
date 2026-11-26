@@ -42,7 +42,8 @@ export async function seedFixtures(ds: DataSource) {
   const user = async (key: string, tenantId: number, role: string, projects: number[] = []) => {
     const email = `${key}@test.local`;
     const row = await one(
-      `INSERT INTO "users" ("tenantId", "email", "passwordHash", "fullName", "role") VALUES ($1, $2, 'x', $3, $4) RETURNING id`,
+      // CC-018: fixture people have logged in (else Performance Tracking shows them as "no access").
+      `INSERT INTO "users" ("tenantId", "email", "passwordHash", "fullName", "role", "firstLoginAt") VALUES ($1, $2, 'x', $3, $4, now()) RETURNING id`,
       [tenantId, email, `Name ${key}`, role],
     );
     for (const p of projects) await ds.query(`INSERT INTO "user_projects" ("usersId", "projectsId") VALUES ($1, $2)`, [row.id, p]);

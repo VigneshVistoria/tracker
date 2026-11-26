@@ -40,7 +40,8 @@ export const COMPETENCIES: Record<string, { label: string; metrics: TrackingMetr
 // field can't lower anyone's Client focus or overall score.
 export const UNSCORED_METRICS: TrackingMetric[] = ['O5', 'L1', 'L2'];
 
-export type MetricState = 'scored' | 'baseline' | 'not_enough_data' | 'not_scored';
+// 'no_access' (CC-018): the person is not measured - see ../measured-access.ts.
+export type MetricState = 'scored' | 'baseline' | 'not_enough_data' | 'not_scored' | 'no_access';
 
 export interface SnapshotRowLike {
   projectId: number;
@@ -89,7 +90,9 @@ export interface MetricScore {
 export interface PersonScorecard {
   userId: number;
   // 'baseline' = no project of theirs is past its Baseline yet.
-  state: 'baseline' | 'scored' | 'not_enough_data';
+  state: 'baseline' | 'scored' | 'not_enough_data' | 'no_access';
+  // CC-018: why a 'no_access' card is not measured.
+  noAccessReason?: 'never_logged_in' | 'not_assigned';
   overall: number | null;
   competencies: Array<{ key: string; label: string; score: number | null }>;
   metrics: MetricScore[];

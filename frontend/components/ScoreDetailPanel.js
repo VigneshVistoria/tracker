@@ -3,7 +3,7 @@ import Modal from './ui/Modal';
 import Badge from './ui/Badge';
 import styles from '../styles/scoreDetailPanel.module.css';
 import { formatDate } from '../lib/formatDate';
-import { bandText, countedText, notEnoughText, overallExplain } from '../lib/scoreExplain';
+import { bandText, countedText, noAccessText, notEnoughText, overallExplain } from '../lib/scoreExplain';
 
 // CC-014 (26-11-2026): Scorecard side panel - why a competency or Overall
 // score is what it is. Display only; the numbers come from the same card
@@ -87,8 +87,13 @@ export default function ScoreDetailPanel({ target, info, preview, onClose }) {
       {period && <p className={styles.period}>{period} (P1-P4, L4 and L5 use their own longer windows).</p>}
 
       {card.state === 'baseline' && <p className={styles.reason}>Baseline: no scores yet. Scores start when the Baseline ends.</p>}
+      {card.state === 'no_access' && (
+        <p className={styles.summary}>
+          {noAccessText(card)} A person is measured only with an active account, at least one login, and the project assigned.
+        </p>
+      )}
 
-      {kind === 'overall' && card.state !== 'baseline' && (
+      {kind === 'overall' && card.state !== 'baseline' && card.state !== 'no_access' && (
         <section>
           <p className={styles.summary}>
             {o.average === null ? (
@@ -120,7 +125,7 @@ export default function ScoreDetailPanel({ target, info, preview, onClose }) {
         </section>
       )}
 
-      {kind === 'competency' && comp && (
+      {kind === 'competency' && comp && card.state !== 'no_access' && (
         <section>
           {card.state !== 'baseline' && (
             <p className={styles.summary}>

@@ -15,12 +15,12 @@ import { apiDownload, apiFetch } from '../../lib/api';
 import { redirectToSignIn } from '../../lib/session';
 import { useToast } from '../../lib/toast';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
-import { basedOnText } from '../../lib/scoreExplain';
+import { NO_ACCESS_TEXT, basedOnText } from '../../lib/scoreExplain';
 
 // Mirrors backend/src/performance-tracking/scorecard/scorecard.service.ts.
 const REASON_MIN = 10;
 const REASON_MAX = 2000;
-const STATE_TEXT = { baseline: 'Baseline – no scores yet', not_enough_data: 'Not enough data', not_scored: 'Shown, not scored' };
+const STATE_TEXT = { baseline: 'Baseline – no scores yet', not_enough_data: 'Not enough data', not_scored: 'Shown, not scored', no_access: NO_ACCESS_TEXT };
 
 function valueText(m) {
   if (m.value === null || m.value === undefined) return '-';
@@ -57,6 +57,7 @@ function ScoreButton({ label, onClick, children }) {
 }
 
 function overallText(card) {
+  if (card.state === 'no_access') return NO_ACCESS_TEXT;
   if (card.state === 'baseline') return STATE_TEXT.baseline;
   if (card.overall === null) return STATE_TEXT.not_enough_data;
   return `${card.overall} / 5`;
@@ -246,15 +247,15 @@ export default function ScorecardPage() {
                       <ScoreButton label={`${c.name}: Overall ${overallText(c)} - show how it was worked out`} onClick={() => setPanelTarget({ card: c, kind: 'overall', info: list })}>
                         {overallText(c)}
                       </ScoreButton>
-                      {c.state !== 'baseline' && <span className={panel.basedOn}>{basedOnText(c)}</span>}
+                      {c.state !== 'baseline' && c.state !== 'no_access' && <span className={panel.basedOn}>{basedOnText(c)}</span>}
                     </td>
                     {c.competencies.map((x) => (
                       <td key={x.key}>
                         <ScoreButton
-                          label={`${c.name}: ${x.label} ${c.state === 'baseline' ? 'Baseline' : x.score === null ? 'Not enough data' : x.score} - show the measures`}
+                          label={`${c.name}: ${x.label} ${c.state === 'no_access' ? 'not measured' : c.state === 'baseline' ? 'Baseline' : x.score === null ? 'Not enough data' : x.score} - show the measures`}
                           onClick={() => setPanelTarget({ card: c, kind: 'competency', key: x.key, info: list })}
                         >
-                          {c.state === 'baseline' ? '-' : x.score === null ? 'Not enough data' : x.score}
+                          {c.state === 'no_access' ? 'Not measured' : c.state === 'baseline' ? '-' : x.score === null ? 'Not enough data' : x.score}
                         </ScoreButton>
                       </td>
                     ))}
@@ -312,9 +313,9 @@ function PersonCard({ person, showBack, preview, onExplain, onOverride, onRemove
               <ScoreButton label={`Overall ${overallText(card)} - show how it was worked out`} onClick={() => onExplain({ card: { ...card, name: person.user.name }, kind: 'overall', info: person })}>
                 <strong>{overallText(card)}</strong>
               </ScoreButton>
-              {card.state !== 'baseline' && <span className={panel.basedOn}>{basedOnText(card)}</span>}
+              {card.state !== 'baseline' && card.state !== 'no_access' && <span className={panel.basedOn}>{basedOnText(card)}</span>}
             </p>
-            {card.state !== 'baseline' && (
+            {card.state !== 'baseline' && card.state !== 'no_access' && (
               <ul style={{ margin: 'var(--ds-space-2) 0 0', paddingLeft: 'var(--ds-space-5)' }}>
                 {card.competencies.map((c) => (
                   <li key={c.key}>

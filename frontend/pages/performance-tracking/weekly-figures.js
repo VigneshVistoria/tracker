@@ -199,7 +199,12 @@ function WeekTable({ data, metricPages }) {
 
   const cell = (c) => (
     <td key={c.metric} className={firstOfGroup.has(c.metric) ? styles.groupStart : undefined}>
-      {c.state === 'na' || c.state === 'off' ? (
+      {c.state === 'no_access' ? (
+        // CC-018: no login, or not assigned to the project.
+        <span className={styles.na} title="Not measured – no access">
+          no access<span className="sr-only"> - not measured</span>
+        </span>
+      ) : c.state === 'na' || c.state === 'off' ? (
         <span className={styles.na} title={c.state === 'na' && infoOf[c.metric]?.toGetValue ? `To get a value: ${infoOf[c.metric].toGetValue}` : undefined}>
           {c.state === 'off' ? 'not on' : 'n/a'}
           {c.state === 'na' && infoOf[c.metric]?.toGetValue && <span className="sr-only">. To get a value: {infoOf[c.metric].toGetValue}</span>}
@@ -264,6 +269,11 @@ function WeekTable({ data, metricPages }) {
                         {p.name}
                       </Link>
                       <span className={styles.role}>{ROLE_TEXT[p.role] || p.role}</span>
+                      {p.noAccessReason && (
+                        <span className={styles.role}>
+                          Not measured – {p.noAccessReason === 'never_logged_in' ? 'never logged in' : 'not assigned to the project'}
+                        </span>
+                      )}
                     </th>
                     {p.cells.map(cell)}
                   </tr>

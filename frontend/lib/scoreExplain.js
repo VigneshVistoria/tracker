@@ -130,6 +130,14 @@ export function overallExplain(card) {
   };
 }
 
+// CC-018: a person not measured (no login, or not assigned to the project).
+export const NO_ACCESS_TEXT = 'Not measured – no access';
+const NO_ACCESS_REASON = { never_logged_in: 'has never logged in', not_assigned: 'is not assigned to the project' };
+export function noAccessText(card) {
+  const why = NO_ACCESS_REASON[card.noAccessReason];
+  return why ? `${NO_ACCESS_TEXT}: ${card.name || 'this person'} ${why}.` : `${NO_ACCESS_TEXT}.`;
+}
+
 export function basedOnText(card) {
   const { used, total } = overallExplain(card);
   return `Based on ${used.length} of ${total} competencies`;

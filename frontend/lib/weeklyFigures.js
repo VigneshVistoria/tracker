@@ -53,6 +53,7 @@ export function detailText(cell, minSample) {
 export function cellText(cell, unit, minSample) {
   if (cell.state === 'off') return 'C6 not switched on';
   if (cell.state === 'na') return 'n/a';
+  if (cell.state === 'no_access') return 'Not measured – no access';
   const detail = detailText(cell, minSample);
   return detail ? `${valueText(cell, unit)} (${detail})` : valueText(cell, unit);
 }

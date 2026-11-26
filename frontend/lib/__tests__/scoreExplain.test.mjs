@@ -44,3 +44,9 @@ test('overall: competencies used, average, based on N of 6', () => {
   assert.deepEqual(o.skipped.map((c) => c.key), ['Q', 'P', 'L']);
   assert.equal(basedOnText(card), 'Based on 3 of 6 competencies');
 });
+
+test('not measured - no access (CC-018)', async () => {
+  const { noAccessText } = await import('../scoreExplain.js');
+  assert.equal(noAccessText({ name: 'Sadia Anwar', noAccessReason: 'never_logged_in' }), 'Not measured – no access: Sadia Anwar has never logged in.');
+  assert.equal(noAccessText({ name: 'X', noAccessReason: 'not_assigned' }), 'Not measured – no access: X is not assigned to the project.');
+});

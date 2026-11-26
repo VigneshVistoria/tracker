@@ -22,6 +22,8 @@ import { startOfDayInZone } from '../../team-settings/time-zone';
 import { OWN_METRICS_REFUSAL, OwnMetricsVisibilityService } from '../own-metrics-visibility.service';
 import { MetricBandsService } from '../metric-pages/metric-bands.service';
 import { addCalendarDays } from '../../performance-metrics/working-days';
+import { weeklyDeadline } from '../../weekly-status/weekly-status';
+import { NO_ACCESS_TEXT, NoAccessReason, PersonAccess, c3WithoutWeeksBeforeFirstLogin, c6From, noAccessReason } from '../measured-access';
 
 // See everyone's scorecard (2026-10-30, the user's rule). A developer,
 // designer or DevOps sees only their own; every other role nothing.
@@ -134,25 +136,49 @@ export class ScorecardService {
           await this.snapshotsRepository.find({ where: { tenantId, snapshotDate: date, ...(onlyUserId ? { userId: onlyUserId } : {}) } })
         ).map((r) => ({ ...r, value: r.value === null ? null : Number(r.value) }))
       : [];
-    const rows = preview ? asPreviewRows(stored) : stored;
+    const allRows = preview ? asPreviewRows(stored) : stored;
+    // CC-018: measured only with a login and the project assigned; C3
+    // missed weeks before the first login left out. Display only.
+    const access = await this.accessByUser(tenantId, users);
+    const deadlineOf = (monday: string) => weeklyDeadline(monday, thresholds.weeklyReportDeadlineDay, thresholds.weeklyReportDeadlineTime, metricSettings.timeZone);
+    const noAccess = new Map<number, NoAccessReason>();
+    for (const userId of new Set(allRows.map((r) => r.userId))) {
+      const reason = noAccessReason(access.get(userId), [...new Set(allRows.filter((r) => r.userId === userId).map((r) => r.projectId))]);
+      if (reason) noAccess.set(userId, reason);
+    }
+    const rows = allRows
+      .filter((r) => !noAccess.has(r.userId) && access.get(r.userId)!.projectIds.has(r.projectId))
+      .map((r) => (r.metric === 'C3' ? c3WithoutWeeksBeforeFirstLogin(r, access.get(r.userId)!.firstLoginAt, deadlineOf) : r));
     // Preview (CC-012): Baseline rows are scored as if the Baseline were
     // over - in memory only - and overrides are left out.
     const overrides = date && !preview ? await this.activeOverrides(tenantId, date, onlyUserId) : [];
     // CC-009 Part B: per-metric bands (seeded from the shared lists).
     const metricBands = await this.metricBands.all(tenantId, thresholds);
     const hidden = new Set(users.filter((u) => hiddenFromScorecard(u.email)).map((u) => u.id));
-    const userIds = [...new Set(rows.map((r) => r.userId))].filter((id) => (onlyUserId === undefined || id === onlyUserId) && !hidden.has(id));
-    let cards: Array<PersonScorecard & { name: string; email: string; role: string }> = userIds
-      .map((userId) => ({
-        ...scorePerson(userId, rows, {
+    const userIds = [...new Set(allRows.map((r) => r.userId))].filter((id) => (onlyUserId === undefined || id === onlyUserId) && !hidden.has(id));
+    const scored = (userId: number): PersonScorecard => {
+      const reason = noAccess.get(userId);
+      const card = scorePerson(userId, reason ? [] : rows, {
           bands: thresholds,
           metricBands,
           minSample: metricSettings.minSample,
           releaseMinSample: thresholds.releaseMinSample,
           securityMinSample: thresholds.securityMinSample,
           clientMinSample: thresholds.clientMinSample,
-          overrides: overrides.filter((o) => o.userId === userId).map((o) => this.toActive(o)),
-        }),
+          overrides: reason ? [] : overrides.filter((o) => o.userId === userId).map((o) => this.toActive(o)),
+      });
+      if (!reason) return card;
+      return {
+        ...card,
+        state: 'no_access',
+        noAccessReason: reason,
+        overall: null,
+        metrics: card.metrics.map((m) => ({ ...m, state: 'no_access', value: null, numerator: null, denominator: null, sample: 0, computedScore: null, score: null, override: null })),
+      };
+    };
+    let cards: Array<PersonScorecard & { name: string; email: string; role: string }> = userIds
+      .map((userId) => ({
+        ...scored(userId),
         name: names.get(userId)?.name ?? `User #${userId}`,
         email: names.get(userId)?.email ?? '',
         role: names.get(userId)?.role ?? '',
@@ -170,7 +196,16 @@ export class ScorecardService {
       const eligible = cards.filter((c) => mineIn(c.userId).length > 0).map((c) => c.userId);
       const from = startOfDayInZone(addCalendarDays(date!, -(metricSettings.windowDays - 1)), metricSettings.timeZone);
       const to = startOfDayInZone(addCalendarDays(date!, 1), metricSettings.timeZone);
-      const byUser = await this.meetingAttendance.c6ByUser(tenantId, eligible, from, to);
+      // CC-018: stand-ups before the first login are left out.
+      const byStart = new Map<number, number[]>();
+      for (const id of eligible) {
+        const start = c6From(from, access.get(id)?.firstLoginAt ?? null).getTime();
+        byStart.set(start, [...(byStart.get(start) ?? []), id]);
+      }
+      const byUser = new Map<number, Awaited<ReturnType<MeetingAttendanceService['c6ByUser']>> extends Map<number, infer V> ? V : never>();
+      for (const [start, ids] of byStart) {
+        for (const [id, summary] of await this.meetingAttendance.c6ByUser(tenantId, ids, new Date(start), to)) byUser.set(id, summary);
+      }
       cards = cards.map((c) => {
         const summary = byUser.get(c.userId);
         if (!summary) return c;
@@ -224,6 +259,18 @@ export class ScorecardService {
     if (!METRIC_PAGES_ROLE_CHOICES.includes(viewer.role)) return false;
     const [row] = await this.dataSource.query(`SELECT "metricPagesRoles" AS roles FROM performance_tracking_settings WHERE "tenantId" = $1`, [viewer.tenantId]);
     return ((row?.roles ?? []) as UserRole[]).includes(viewer.role);
+  }
+
+  // CC-018: first login + assigned projects per person.
+  private async accessByUser(tenantId: number, users: Array<{ id: number; firstLoginAt?: Date | null }>): Promise<Map<number, PersonAccess>> {
+    const links: Array<{ u: number; p: number }> = await this.dataSource.query(
+      `SELECT up."usersId" AS u, up."projectsId" AS p FROM user_projects up JOIN projects pr ON pr.id = up."projectsId" WHERE pr."tenantId" = $1`,
+      [tenantId],
+    );
+    const out = new Map<number, PersonAccess>();
+    for (const u of users) out.set(u.id, { firstLoginAt: u.firstLoginAt ? new Date(u.firstLoginAt) : null, projectIds: new Set() });
+    for (const l of links) out.get(l.u)?.projectIds.add(l.p);
+    return out;
   }
 
   // --- CC-012 preview ---
@@ -457,7 +504,7 @@ export class ScorecardService {
     if (!SCORECARD_EXPORT_ROLES.includes(viewer.role)) throw new ForbiddenException('Only a Program Manager or Admin can export the scorecard.');
     const tenantId = viewer.tenantId;
     const { snapshotDate, built, rows } = await this.flatRows(tenantId, date);
-    const STATE = { baseline: 'Baseline - no scores yet', not_enough_data: 'Not enough data', scored: 'Scored', not_scored: 'Shown, not scored' } as Record<string, string>;
+    const STATE = { baseline: 'Baseline - no scores yet', not_enough_data: 'Not enough data', scored: 'Scored', not_scored: 'Shown, not scored', no_access: NO_ACCESS_TEXT } as Record<string, string>;
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Tracker';
     const summary = wb.addWorksheet('Scorecard');
