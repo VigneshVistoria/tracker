@@ -7,6 +7,7 @@ import { apiFetch } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { useConfirm } from '../../lib/confirm';
 import { redirectToSignIn } from '../../lib/session';
+import { formatDateTime } from '../../lib/formatDate';
 
 // PM review gate settings (2026-10-13) - Admin only (backend:
 // PmReviewsController). Per project: when on, a developer's task
@@ -76,6 +77,22 @@ export default function PmReviewSettingsPage() {
     }
   };
 
+  // CC-016: switch qa_auto_verdict - QA quick Pass / Fail + reminder.
+  const toggleQuick = async (project) => {
+    const enabled = !project.qaAutoVerdictSince;
+    setBusy(`q${project.id}`);
+    setError('');
+    try {
+      await apiFetch(`/pm-review/projects/${project.id}/qa-auto-verdict`, { method: 'PATCH', body: JSON.stringify({ enabled }) });
+      showToast(`Quick QA Pass / Fail is ${enabled ? 'on' : 'off'} for ${project.name}`, 'success');
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const saveReminder = async (e) => {
     e.preventDefault();
     const n = Number(days);
@@ -105,6 +122,10 @@ export default function PmReviewSettingsPage() {
             When a project has PM review on, a developer&apos;s task submission waits for a Program Manager before QA sees it.
             Defects and Peer Review tasks always skip it. Time waiting for the PM never counts against the developer.
           </p>
+          <p className={styles.pageSubtitle}>
+            Quick QA Pass / Fail (switch qa_auto_verdict): QA gets one-click Pass, and Fail with a reason, on tasks waiting in QA, and a
+            reminder when a task waits 2 or more working days with no verdict. Counts only from when it is turned on.
+          </p>
         </div>
       </div>
 
@@ -123,12 +144,14 @@ export default function PmReviewSettingsPage() {
                     <th>PM review</th>
                     <th>Waiting for PM</th>
                     <th></th>
+                    <th>Quick QA Pass / Fail</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {settings.projects.length === 0 && (
                     <tr>
-                      <td colSpan={4} className={styles.empty}>No projects yet.</td>
+                      <td colSpan={6} className={styles.empty}>No projects yet.</td>
                     </tr>
                   )}
                   {settings.projects.map((p) => (
@@ -145,6 +168,18 @@ export default function PmReviewSettingsPage() {
                           aria-label={`${p.pmReviewEnabled ? 'Turn off' : 'Turn on'} PM review for ${p.name}`}
                         >
                           {busy === `p${p.id}` ? 'Saving...' : p.pmReviewEnabled ? 'Turn off' : 'Turn on'}
+                        </button>
+                      </td>
+                      <td>{p.qaAutoVerdictSince ? `On since ${formatDateTime(p.qaAutoVerdictSince)}` : 'Off'}</td>
+                      <td>
+                        <button
+                          className={p.qaAutoVerdictSince ? styles.buttonSecondary : `${styles.button} ${styles.buttonAccent}`}
+                          type="button"
+                          disabled={busy !== null}
+                          onClick={() => toggleQuick(p)}
+                          aria-label={`${p.qaAutoVerdictSince ? 'Turn off' : 'Turn on'} quick QA Pass / Fail for ${p.name}`}
+                        >
+                          {busy === `q${p.id}` ? 'Saving...' : p.qaAutoVerdictSince ? 'Turn off' : 'Turn on'}
                         </button>
                       </td>
                     </tr>

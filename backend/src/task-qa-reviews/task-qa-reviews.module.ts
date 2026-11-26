@@ -9,6 +9,7 @@ import { QaReviewSettingsController, TaskQaReviewsController } from './task-qa-r
 import { PmReviewsService } from './pm-reviews.service';
 import { PmReviewsController } from './pm-reviews.controller';
 import { PmReviewReminderService } from './pm-review-reminder.service';
+import { QaVerdictReminderService } from './qa-verdict-reminder.service';
 import { SubmissionChecklistService } from './submission-checklist.service';
 import { SubmissionChecklistController } from './submission-checklist.controller';
 import { TeamSettings } from '../team-settings/team-settings.entity';
@@ -35,7 +36,7 @@ import { ArtifactTypesModule } from '../artifact-types/artifact-types.module';
     ArtifactTypesModule,
   ],
   controllers: [TaskQaReviewsController, QaReviewSettingsController, PmReviewsController, SubmissionChecklistController],
-  providers: [TaskQaReviewsService, PmReviewsService, PmReviewReminderService, SubmissionChecklistService],
+  providers: [TaskQaReviewsService, PmReviewsService, PmReviewReminderService, QaVerdictReminderService, SubmissionChecklistService],
   exports: [TaskQaReviewsService],
 })
 export class TaskQaReviewsModule {}

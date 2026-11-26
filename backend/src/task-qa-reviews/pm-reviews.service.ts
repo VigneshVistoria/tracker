@@ -165,6 +165,8 @@ export class PmReviewsService {
         id: p.id,
         name: p.name,
         pmReviewEnabled: !!p.pmReviewEnabled,
+        // CC-016: switch qa_auto_verdict.
+        qaAutoVerdictSince: p.qaAutoVerdictSince ?? null,
         waitingCount: waiting.find((w) => w.projectId === p.id)?.n ?? 0,
       })),
       reminder: { workingDays: s?.pmReminderWorkingDays ?? PM_REMINDER_DEFAULT_DAYS, toAdmin: s?.pmReminderToAdmin ?? true },
@@ -226,6 +228,28 @@ export class PmReviewsService {
       });
     });
     return { projectId, pmReviewEnabled: enabled, movedToQaTaskIds: movedToQa };
+  }
+
+  // CC-016 (26-11-2026): switch qa_auto_verdict for one project. On =
+  // from now (no backfill: reminders only for rounds submitted after it);
+  // off = cleared. Switching on again starts a new "since".
+  async setQaAutoVerdict(projectId: number, enabled: boolean, actor: Actor, tenantId: number) {
+    const project = await this.projectsRepository.findOne({ where: { id: projectId, tenantId } });
+    if (!project) throw new NotFoundException(`Project #${projectId} not found`);
+    const before = project.qaAutoVerdictSince ?? null;
+    const after = enabled ? before ?? new Date() : null;
+    await this.projectsRepository.update({ id: projectId, tenantId }, { qaAutoVerdictSince: after });
+    await this.auditLogService.record({
+      userId: actor.id,
+      userEmail: actor.email,
+      userRole: actor.role,
+      action: AuditActions.PROJECT_QA_AUTO_VERDICT_SWITCHED,
+      tenantId,
+      entityType: 'Project',
+      entityId: projectId,
+      details: { switch: 'qa_auto_verdict', from: before, to: after },
+    });
+    return { projectId, qaAutoVerdictSince: after };
   }
 
   // ---------- internals ----------

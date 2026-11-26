@@ -17,6 +17,7 @@ import {
   METRIC_PAGES_AUDIT,
   METRIC_PAGES_ROLE_CHOICES,
   METRIC_TEXT,
+  automationFor,
   PAGE_METRICS,
   PageMetric,
   bandsProblem,
@@ -154,7 +155,8 @@ export class MetricPagesService {
     return {
       metric: code,
       info: infoOf(code),
-      text,
+      // CC-016: D1/Q1/Q2/Q3 "Automatic" on a project with qa_auto_verdict on.
+      text: { ...text, automation: automationFor(code, !!(evidence?.project as { qaAuto?: boolean } | null | undefined)?.qaAuto) ?? text.automation },
       bands: await this.bandView(viewer, code),
       captured,
       evidence,

@@ -7,6 +7,7 @@ import { DueDateProposedEvent } from './due-date-change';
 import { TaskType, fieldProblems, parseTaskType } from './task-fields';
 import { And, Between, EntityManager, FindOperator, In, IsNull, LessThan, LessThanOrEqual, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { ProjectTask } from './project-task.entity';
+import { Project } from '../projects/project.entity';
 import { TaskDefectArtifact } from './task-defect-artifact.entity';
 import { TaskBlockingDefect } from './task-blocking-defect.entity';
 import { TaskDependencyTicket } from '../task-dependency-tickets/task-dependency-ticket.entity';
@@ -1118,7 +1119,23 @@ export class TasksService {
     const percentByStatus = await this.taskStatusConfigService.percentByStatus(tenantId);
     const fullNameByUserId = await this.fullNameByUserId(tasks, tenantId);
     const withComputed = await Promise.all(tasks.map((t) => this.withComputedFields(t, tenantId, percentByStatus, fullNameByUserId)));
-    return { tasks: withComputed, statCounts };
+    // CC-016: switch qa_auto_verdict - rows waiting in QA on such a project
+    // get QA's quick Pass / Fail buttons.
+    // qaQuickNeedsReason: a tracked project needs the Test failed reason.
+    const quickProjects = new Map(
+      (await this.tasksRepository.manager.find(Project, { where: { tenantId, qaAutoVerdictSince: Not(IsNull()) }, select: ['id', 'performanceTrackingEnabled'] })).map((p) => [
+        p.id,
+        !!p.performanceTrackingEnabled,
+      ]),
+    );
+    return {
+      tasks: withComputed.map((t) => ({
+        ...t,
+        qaQuickVerdict: quickProjects.has(t.projectId) && QA_PENDING_STATUSES.includes(t.status),
+        qaQuickNeedsReason: !!quickProjects.get(t.projectId),
+      })),
+      statCounts,
+    };
   }
 
   // Pass/Failed tasks QA decided, for findQaQueue()'s Approved/Rejected

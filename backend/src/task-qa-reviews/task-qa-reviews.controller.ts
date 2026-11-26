@@ -7,6 +7,7 @@ import { QaEscalateTaskDto } from './dto/qa-escalate-task.dto';
 import { QaRevertDecisionDto } from './dto/qa-revert-decision.dto';
 import { QaSendBackDto } from './dto/qa-send-back.dto';
 import { QaNotReadyTaskDto, SetQaNotReadyReasonsDto } from './dto/qa-not-ready.dto';
+import { QaQuickVerdictDto } from './dto/qa-quick-verdict.dto';
 import { UserRole } from '../users/user.entity';
 import { TasksService } from '../tasks/tasks.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -78,6 +79,13 @@ export class TaskQaReviewsController {
   async reject(@Param('id', ParseIntPipe) id: number, @Body() dto: QaRejectTaskDto, @Req() req: any) {
     const currentUser = await this.usersService.findById(req.user.sub);
     return this.qaReviewsService.reject(id, dto, currentUser, req.user.tenantId);
+  }
+
+  // CC-016: quick Pass / Fail (switch qa_auto_verdict).
+  @Patch(':id/qa-quick-verdict')
+  async quickVerdict(@Param('id', ParseIntPipe) id: number, @Body() dto: QaQuickVerdictDto, @Req() req: any) {
+    const currentUser = await this.usersService.findById(req.user.sub);
+    return this.qaReviewsService.quickVerdict(id, dto, currentUser, req.user.tenantId);
   }
 
   // The other kind of Reject - QA could not start testing (2026-10-27).

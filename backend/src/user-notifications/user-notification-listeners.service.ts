@@ -86,6 +86,15 @@ export interface TaskPmReviewReminderEvent {
   level: 'pm' | 'admin';
 }
 
+// CC-016: a task waited 2+ working days in QA with no verdict.
+export interface TaskQaVerdictReminderEvent {
+  tenantId: number;
+  taskId: number;
+  title: string;
+  waitingWorkingDays: number;
+  qaUserId: number | null;
+}
+
 export interface TaskPeerReviewRequestedEvent {
   tenantId: number;
   taskId: number;
@@ -286,6 +295,26 @@ export class UserNotificationListenersService {
             title: `Task #${e.taskId} has waited ${e.waitingWorkingDays} working days for PM review`,
             body: e.title,
             link: `/tasks/${e.taskId}#pm-review`,
+            actorName: null,
+          }),
+        ),
+      );
+    });
+  }
+
+  @OnEvent('task.qaVerdictReminder')
+  onTaskQaVerdictReminder(e: TaskQaVerdictReminderEvent) {
+    return this.safely('task.qaVerdictReminder', async () => {
+      const recipients = e.qaUserId ? [{ id: e.qaUserId }] : await this.usersService.findByRole(UserRole.QA, e.tenantId);
+      await Promise.all(
+        recipients.map((u) =>
+          this.notifications.create({
+            tenantId: e.tenantId,
+            userId: u.id,
+            type: 'task.qaVerdictReminder',
+            title: `Task #${e.taskId} has waited ${e.waitingWorkingDays} working days in QA with no Pass or Fail`,
+            body: e.title,
+            link: `/tasks/${e.taskId}#task-action-qa-review`,
             actorName: null,
           }),
         ),

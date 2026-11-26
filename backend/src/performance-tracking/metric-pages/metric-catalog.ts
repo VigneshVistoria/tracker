@@ -374,6 +374,14 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
   },
 };
 
+// CC-016 (26-11-2026): on a project with switch qa_auto_verdict on, QA's
+// verdict comes from a one-click Pass / Fail, so these show "Automatic".
+export const QA_AUTO_VERDICT_METRICS: PageMetric[] = ['D1', 'Q1', 'Q2', 'Q3'];
+export function automationFor(metric: PageMetric, qaAutoVerdictOn: boolean): MetricText['automation'] | null {
+  if (qaAutoVerdictOn && QA_AUTO_VERDICT_METRICS.includes(metric)) return 'automated';
+  return METRIC_TEXT[metric]?.automation ?? null;
+}
+
 // Data-capture counts for one project since go-live. $1 tenant, $2
 // project, $3 go-live. Label + SQL returning one row { n }. EVERY query
 // must use all of $1, $2 and $3 - Postgres refuses a query given more

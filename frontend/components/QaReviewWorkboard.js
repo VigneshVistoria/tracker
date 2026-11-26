@@ -16,6 +16,7 @@ import { LEGEND_ITEMS, buildRowTintClass, priorityRank, priorityTone, priorityLa
 import { formatDate } from '../lib/formatDate';
 import { stripHtmlForPreview } from '../lib/richText';
 import { apiFetch } from '../lib/api';
+import QaQuickVerdict from './QaQuickVerdict';
 import { readCardParam, syncedQuery, sameQuery } from '../lib/listPresets';
 
 // QA Review queue - same icon-header/sortable table, row-tint, and
@@ -114,6 +115,18 @@ export default function QaReviewWorkboard({ storageKey, endpoint = '/tasks/qa-qu
   const [statCounts, setStatCounts] = useState({ pending: 0, resubmissions: 0, overdue: 0, approved: 0, rejected: 0, notReady: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // CC-016: quick Pass / Fail (switch qa_auto_verdict) - QA only; reload
+  // the list after a verdict.
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isQa, setIsQa] = useState(false);
+  const [testFailedReasons, setTestFailedReasons] = useState([]);
+  useEffect(() => {
+    try {
+      setIsQa(JSON.parse(localStorage.getItem('user') || 'null')?.role === 'qa');
+    } catch {
+      setIsQa(false);
+    }
+  }, []);
 
   // Opens a card: its highlight and its filter together (2026-11-04 - the
   // remembered card used to come back highlighted but unfiltered).
@@ -173,7 +186,15 @@ export default function QaReviewWorkboard({ storageKey, endpoint = '/tasks/qa-qu
     return () => {
       cancelled = true;
     };
-  }, [initialized, statusFilter, endpoint, includeDefects]);
+  }, [initialized, statusFilter, endpoint, includeDefects, reloadKey]);
+
+  const anyQuick = isQa && tasks.some((t) => t.qaQuickVerdict);
+  useEffect(() => {
+    if (!anyQuick || testFailedReasons.length) return;
+    apiFetch('/qa-review/test-failed-reasons')
+      .then((r) => setTestFailedReasons(r.reasons || []))
+      .catch(() => setTestFailedReasons([]));
+  }, [anyQuick, testFailedReasons.length]);
 
   // Distinct list of assignees among the tasks currently loaded, for the
   // Assignee filter - rebuilds whenever the loaded set changes (e.g.
@@ -312,8 +333,29 @@ export default function QaReviewWorkboard({ storageKey, endpoint = '/tasks/qa-qu
         sortAccessor: (t) => priorityRank(t.priority),
         render: (t) => <Badge tone={priorityTone(t.priority)}>{priorityLabel(t.priority)}</Badge>,
       },
+      ...(anyQuick
+        ? [
+            {
+              key: 'quickVerdict',
+              header: 'Verdict',
+              render: (t) =>
+                t.qaQuickVerdict ? (
+                  // Stops row navigation - also for clicks inside the dialog (portal events bubble through React).
+                  <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
+                    <QaQuickVerdict
+                      compact
+                      taskId={t.id}
+                      taskTitle={t.title}
+                      testFailedReasons={t.qaQuickNeedsReason ? testFailedReasons : []}
+                      onDone={() => setReloadKey((k) => k + 1)}
+                    />
+                  </span>
+                ) : null,
+            },
+          ]
+        : []),
     ],
-    [showDefectColumns, includeDefects],
+    [showDefectColumns, includeDefects, anyQuick, testFailedReasons],
   );
 
   const activeCardDef = cards.find((c) => c.key === activeCard);

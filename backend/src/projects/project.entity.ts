@@ -23,6 +23,12 @@ export class Project {
   @Column({ default: false })
   pmReviewEnabled: boolean;
 
+  // CC-016 (26-11-2026) switch qa_auto_verdict: QA quick Pass / Fail on
+  // tasks waiting in QA + a reminder after 2 working days. NULL = off; a
+  // time = on since then (reminders only for rounds submitted after it).
+  @Column({ type: 'timestamptz', nullable: true })
+  qaAutoVerdictSince: Date | null;
+
   // Defect classification + triage (2026-10-27): when on, QA classifies
   // new defects and the developer must Accept or Dispute each one
   // (backend/src/tasks/defect-triage.ts). Admin or Program Manager

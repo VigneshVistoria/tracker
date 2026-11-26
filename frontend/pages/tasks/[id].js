@@ -5,6 +5,7 @@ import AppShell from '../../components/AppShell';
 import SearchSelectField from '../../components/SearchSelectField';
 import Table from '../../components/ui/Table';
 import RichTextEditor from '../../components/ui/RichTextEditor';
+import QaQuickVerdict from '../../components/QaQuickVerdict';
 import RichTextDisplay from '../../components/ui/RichTextDisplay';
 import Badge from '../../components/ui/Badge';
 import styles from '../../styles/issues.module.css';
@@ -3050,6 +3051,23 @@ export default function TaskDetailPage() {
           <h2 className={styles.cardTitle}>
             QA Review
           </h2>
+          {/* CC-016: switch qa_auto_verdict - one-click Pass, or Fail with a reason. */}
+          {qaIntake?.quickVerdict && latestQaReview?.reviewType === 'qa' && ['Feedback', 'Re-Feedback'].includes(task.status) && (
+            <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flexWrap: 'wrap', marginBottom: 'var(--space-3)' }}>
+              <span style={{ fontWeight: 600 }}>Quick verdict:</span>
+              <QaQuickVerdict
+                taskId={task.id}
+                taskTitle={task.title}
+                testFailedReasons={qaIntake.trackingOn ? qaIntake.testFailedReasons || [] : []}
+                onDone={async () => {
+                  const [refreshedTask, refreshedReviews] = await Promise.all([apiFetch(`/tasks/${task.id}`), apiFetch(`/tasks/${task.id}/qa-reviews`)]);
+                  setTask(refreshedTask);
+                  setQaReviews(refreshedReviews);
+                }}
+              />
+              <span className={styles.issueMeta}>Or use the full review below (evidence, defects, Not ready, Escalate).</span>
+            </div>
+          )}
           <p style={{ margin: 0, fontWeight: 600 }}>Resolution:</p>
           <RichTextDisplay value={latestQaReview.resolution} />
           <SubmissionChecklistSummary checklist={latestQaReview.submissionChecklist} />

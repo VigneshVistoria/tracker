@@ -55,6 +55,13 @@ export class PmReviewsController {
     return this.pmReviewsService.setSwitch(id, dto.enabled, user, req.user.tenantId);
   }
 
+  // CC-016: switch qa_auto_verdict per project (same Admin page).
+  @Patch('projects/:id/qa-auto-verdict')
+  async setQaAutoVerdict(@Param('id', ParseIntPipe) id: number, @Body() dto: SetPmReviewSwitchDto, @Req() req: any) {
+    const user = await this.actor(req, [UserRole.ADMIN], 'an Admin');
+    return this.pmReviewsService.setQaAutoVerdict(id, dto.enabled, user, req.user.tenantId);
+  }
+
   @Patch('reminder-settings')
   async setReminderSettings(@Body() dto: SetPmReminderSettingsDto, @Req() req: any) {
     const user = await this.actor(req, [UserRole.ADMIN], 'an Admin');

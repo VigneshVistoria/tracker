@@ -13,6 +13,7 @@ import { QaEscalateTaskDto } from './dto/qa-escalate-task.dto';
 import { QaRevertDecisionDto } from './dto/qa-revert-decision.dto';
 import { QaSendBackDto, QA_SEND_BACK_REASON_MIN } from './dto/qa-send-back.dto';
 import { QaNotReadyTaskDto } from './dto/qa-not-ready.dto';
+import { QA_QUICK_FAIL_REASON_MIN, QaQuickVerdictDto } from './dto/qa-quick-verdict.dto';
 import { ProjectTask } from '../tasks/project-task.entity';
 import { Project } from '../projects/project.entity';
 import { PM_FEEDBACK_STATUS, PM_REVIEW_STATUS } from '../tasks/pm-review';
@@ -776,9 +777,12 @@ export class TaskQaReviewsService {
   // dependencies the developer can pick.
   async intake(task: ProjectTask, tenantId: number) {
     const trackingOn = await this.trackingOn(task.projectId, tenantId);
-    if (!trackingOn) return { trackingOn, testFailedReasons: [], recordedDependencies: [], escalationReasons: [] };
+    // CC-016: switch qa_auto_verdict - QA quick Pass / Fail.
+    const quickVerdict = await this.qaAutoVerdictOn(task.projectId, tenantId);
+    if (!trackingOn) return { trackingOn, quickVerdict, testFailedReasons: [], recordedDependencies: [], escalationReasons: [] };
     return {
       trackingOn,
+      quickVerdict,
       testFailedReasons: await this.testFailedReasons(tenantId),
       recordedDependencies: await this.recordedDependencies(task, tenantId),
       // O4: the reasons QA picks from on "Escalate to PM".
@@ -1038,6 +1042,46 @@ export class TaskQaReviewsService {
   }
 
   // Is the PM review gate on for this task's project?
+  // CC-016 (26-11-2026): switch qa_auto_verdict (per project).
+  async qaAutoVerdictOn(projectId: number, tenantId: number): Promise<boolean> {
+    const project = await this.projectsRepository.findOne({ where: { id: projectId, tenantId }, select: ['id', 'qaAutoVerdictSince'] });
+    return !!project?.qaAutoVerdictSince;
+  }
+
+  // CC-016: QA's quick verdict on a task waiting in QA - Pass = the normal
+  // Approve (task -> Pass), Fail = the normal Reject with a reason of at
+  // least QA_QUICK_FAIL_REASON_MIN characters (task -> Failed, back to the
+  // developer). Same rounds, events, notifications and metrics as QA
+  // Review; only the project switch and the one-dialog shape are new.
+  async quickVerdict(taskId: number, dto: QaQuickVerdictDto, currentUser: { id: number; email: string; role: UserRole }, tenantId: number) {
+    if (currentUser.role !== UserRole.QA) throw new ForbiddenException('Only QA can give a QA verdict.');
+    const task = await this.tasksService.findOne(taskId, tenantId);
+    if (!(await this.qaAutoVerdictOn(task.projectId, tenantId))) {
+      throw new ForbiddenException('Quick Pass / Fail is not switched on for this project - use QA Review on the task.');
+    }
+    let result: TaskQaReview;
+    if (dto.verdict === 'pass') {
+      result = await this.approve(taskId, {}, currentUser, tenantId);
+    } else {
+      const comment = richTextToPlainText(dto.comment || '').trim();
+      if (comment.length < QA_QUICK_FAIL_REASON_MIN) {
+        throw new BadRequestException(`Say what failed (at least ${QA_QUICK_FAIL_REASON_MIN} characters).`);
+      }
+      result = await this.reject(taskId, { comment: dto.comment!.trim(), reason: dto.reason }, currentUser, tenantId);
+    }
+    await this.auditLogService.record({
+      userId: currentUser.id,
+      userEmail: currentUser.email,
+      userRole: currentUser.role,
+      action: AuditActions.TASK_QA_QUICK_VERDICT,
+      tenantId,
+      entityType: 'ProjectTask',
+      entityId: taskId,
+      details: { verdict: dto.verdict, roundNumber: result.roundNumber, switch: 'qa_auto_verdict' },
+    });
+    return { verdict: dto.verdict, roundNumber: result.roundNumber, task: await this.tasksService.findOne(taskId, tenantId) };
+  }
+
   private async pmGateOn(projectId: number, tenantId: number): Promise<boolean> {
     const project = await this.projectsRepository.findOne({ where: { id: projectId, tenantId }, select: ['id', 'pmReviewEnabled'] });
     return !!project?.pmReviewEnabled;

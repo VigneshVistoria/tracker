@@ -12,7 +12,7 @@ import { MeetingAttendanceService } from '../../meeting-attendance/meeting-atten
 import { C6_INFO } from '../../meeting-attendance/meeting-attendance';
 import { METRIC_INFO, TrackingMetric, TrackingMetricRow } from '../metrics/tracking-metrics';
 import { TrackingMetricsService } from '../metrics/tracking-metrics.service';
-import { METRIC_TEXT } from '../metric-pages/metric-catalog';
+import { METRIC_TEXT, automationFor } from '../metric-pages/metric-catalog';
 import { hiddenFromScorecard } from './scorecard.service';
 
 // Weekly figures (2026-11-24, the user's decisions): a Programme Manager
@@ -94,9 +94,10 @@ export class WeeklyFiguresService {
   }
 
   // The PM's own projects (a member) that have tracking on.
-  private async projectsFor(viewer: Viewer): Promise<Array<{ id: number; name: string }>> {
+  // qaAuto (CC-016): switch qa_auto_verdict on for the project.
+  private async projectsFor(viewer: Viewer): Promise<Array<{ id: number; name: string; qaAuto: boolean }>> {
     return this.dataSource.query(
-      `SELECT p.id, p.name FROM projects p JOIN user_projects up ON up."projectsId" = p.id AND up."usersId" = $1
+      `SELECT p.id, p.name, (p."qaAutoVerdictSince" IS NOT NULL) AS "qaAuto" FROM projects p JOIN user_projects up ON up."projectsId" = p.id AND up."usersId" = $1
         WHERE p."tenantId" = $2 AND p."performanceTrackingEnabled" = true ORDER BY p.name, p.id`,
       [viewer.id, viewer.tenantId],
     );
@@ -182,7 +183,7 @@ export class WeeklyFiguresService {
         ...infoOf(m),
         description: METRIC_TEXT[m]?.definition ?? null,
         // CC-015: tag + "To get a value:" line.
-        automation: METRIC_TEXT[m]?.automation ?? null,
+        automation: automationFor(m, !!(project as { qaAuto?: boolean } | null)?.qaAuto),
         toGetValue: METRIC_TEXT[m]?.toGetValue ?? null,
         notScored: !!METRIC_TEXT[m]?.notScored,
       })),
