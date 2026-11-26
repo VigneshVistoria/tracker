@@ -281,7 +281,10 @@ function WeekTable({ data, metricPages }) {
                   <Link
                     href={{ pathname: `/performance-tracking/metrics/${m}`, query: { week: data.week.monday, projectId: data.project.id } }}
                     className={styles.personLink}
-                    aria-label={`${m} ${labelOf[m]} - open the metric page`}
+                    // CC-017: opens in a new tab, same URL and filters.
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`${m} ${labelOf[m]} - open the metric page (new tab)`}
                   >
                     <strong>{m}</strong> {labelOf[m]}
                   </Link>

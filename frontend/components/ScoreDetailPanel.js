@@ -60,8 +60,10 @@ function MetricRow({ m, ex, card, info }) {
       {counted && m.state !== 'baseline' && <p className={styles.line}>Counted: {counted}.</p>}
       {status}
       {link && (
-        <Link href={link} className={styles.evidenceLink}>
+        // CC-017: opens in a new tab, same URL and filters.
+        <Link href={link} className={styles.evidenceLink} target="_blank" rel="noopener">
           {m.metric} evidence for {card.name}, week of {formatDate(info.evidenceWeek)}
+          <span className="sr-only"> (opens in a new tab)</span>
         </Link>
       )}
     </li>
