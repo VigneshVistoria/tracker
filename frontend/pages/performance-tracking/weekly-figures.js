@@ -181,6 +181,7 @@ function WeekTable({ data, metricPages }) {
   const router = useRouter();
   const unitOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.unit]));
   const labelOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.label]));
+  const descriptionOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.description]));
   const metrics = data.groups.flatMap((g) => g.metrics);
   const firstOfGroup = new Set(data.groups.map((g) => g.metrics[0]));
   const minFor = (metric) => (metric === 'C6' ? data.c6MinSample : data.minSample);
@@ -284,6 +285,7 @@ function WeekTable({ data, metricPages }) {
                     <strong>{m}</strong> {labelOf[m]}
                   </>
                 )}
+                {descriptionOf[m] && <span className={styles.legendDescription}>: {descriptionOf[m]}</span>}
               </li>
             ))}
           </ul>

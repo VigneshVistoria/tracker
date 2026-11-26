@@ -12,6 +12,7 @@ import { MeetingAttendanceService } from '../../meeting-attendance/meeting-atten
 import { C6_INFO } from '../../meeting-attendance/meeting-attendance';
 import { METRIC_INFO, TrackingMetric, TrackingMetricRow } from '../metrics/tracking-metrics';
 import { TrackingMetricsService } from '../metrics/tracking-metrics.service';
+import { METRIC_TEXT } from '../metric-pages/metric-catalog';
 import { hiddenFromScorecard } from './scorecard.service';
 
 // Weekly figures (2026-11-24, the user's decisions): a Programme Manager
@@ -176,7 +177,8 @@ export class WeeklyFiguresService {
       project,
       choices: { weeks, projects },
       groups: WEEKLY_GROUPS,
-      metricInfo: METRICS.map(infoOf),
+      // CC-013: the legend shows the plain one-sentence description too.
+      metricInfo: METRICS.map((m) => ({ ...infoOf(m), description: METRIC_TEXT[m]?.definition ?? null })),
       note: 'Raw values only - no 1-5 scores during the baseline (until 30-11-2026).',
     };
   }

@@ -129,8 +129,8 @@ export default function MetricPage() {
                 ))}
               </ul>
               <p className={styles.panelNote}>
-                <strong>{data.text.automation === 'automated' ? 'Automated.' : 'Automated calculation, depends on a person.'}</strong>
-                {data.text.dependsOn ? ` Depends on: ${data.text.dependsOn}` : ' Nobody needs to do anything extra.'}
+                <strong>{data.text.automation === 'automated' ? 'Worked out automatically.' : 'Worked out automatically, but needs a person to act first.'}</strong>
+                {data.text.dependsOn ? ` Needs: ${data.text.dependsOn}` : ' Nobody needs to do anything extra.'}
               </p>
             </section>
 

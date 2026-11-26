@@ -62,4 +62,16 @@ describe('Metric pages - per-metric bands (pure)', () => {
       for (const key of text!.sources) expect([code, key, !!CAPTURE_SOURCES[key]]).toEqual([code, key, true]);
     }
   });
+
+  // CC-013 (26-11-2026): plain-English texts - one sentence of at most 20
+  // words, 2-4 "How it is measured" bullets, one of them an example.
+  it('every page text is short and plain', () => {
+    for (const code of PAGE_METRICS) {
+      const t = METRIC_TEXT[code]!;
+      expect([code, t.definition.split(/\s+/).length <= 20]).toEqual([code, true]);
+      expect([code, t.measured.length >= 2 && t.measured.length <= 4]).toEqual([code, true]);
+      expect([code, t.measured.some((m) => /Example:/.test(m))]).toEqual([code, true]);
+      expect([code, /\b(in force|submission|ratio|coverage window|n\/a)\b/i.test([t.definition, ...t.measured].join(' '))]).toEqual([code, false]);
+    }
+  });
 });

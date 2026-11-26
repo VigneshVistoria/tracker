@@ -298,6 +298,11 @@
   padding: var(--ds-space-1) 0;
 }
 
+/* CC-013: plain one-sentence description after each code. */
+.legendDescription {
+  color: var(--ds-text-secondary);
+}
+
 .empty,
 .notice {
   margin: 0;
