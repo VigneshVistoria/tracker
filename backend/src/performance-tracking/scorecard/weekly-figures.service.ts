@@ -30,7 +30,7 @@ export const WEEKLY_FIGURES_AUDIT = {
   EXPORTED: 'performance_weekly_figures_exported',
 } as const;
 
-type WeeklyMetric = TrackingMetric | 'C6';
+export type WeeklyMetric = TrackingMetric | 'C6';
 export const WEEKLY_GROUPS: Array<{ key: string; label: string; metrics: WeeklyMetric[] }> = [
   { key: 'D', label: 'Delivery', metrics: ['D1', 'D2', 'D3', 'D4'] },
   { key: 'Q', label: 'Quality', metrics: ['Q1', 'Q2', 'Q3'] },
@@ -288,6 +288,39 @@ export class WeeklyFiguresService {
     await this.audit(viewer, WEEKLY_FIGURES_AUDIT.EXPORTED, project.id, { week: monday, project: project.name, people: built.people.length, format: 'xlsx' });
     const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `project-${project.id}`;
     return { buffer, filename: `weekly-figures-${slug}-${ddmmyyyy(monday)}.xlsx` };
+  }
+
+  // CC-009 Part B (26-11-2026): one metric's figures and evidence for
+  // everyone in one week + project (the metric page). Same rules as the
+  // table: PM only, own tracked projects. Audited by the caller.
+  async metricEvidence(viewer: Viewer, metric: WeeklyMetric, week?: string, projectId?: number, now = new Date()) {
+    const { monday, sunday, weeks, projects, project } = await this.resolve(viewer, week, projectId, now);
+    const head = { week: { monday, sunday }, project, choices: { weeks, projects } };
+    if (!project) return { ...head, minSample: null, c6On: false, people: [], taskTitles: {} };
+    const built = await this.compute(viewer, monday, sunday, project.id, now);
+    const meetingsOf = async (userId: number) =>
+      (
+        await this.dataSource.query(
+          `SELECT o."startAt", a.outcome, a.excused, a."excuseReason" FROM meeting_attendance a JOIN meeting_occurrences o ON o.id = a."occurrenceId"
+            WHERE a."tenantId" = $1 AND a."userId" = $2 AND o.status = 'imported' AND o."startAt" >= $3 AND o."startAt" < $4 ORDER BY o."startAt"`,
+          [viewer.tenantId, userId, built.from, built.to],
+        )
+      ).map((m: any) => ({ startAt: new Date(m.startAt).toISOString(), outcome: m.outcome, excused: m.excused, excuseReason: m.excuseReason }));
+    const people = [];
+    const ids = new Set<number>();
+    const collect = (v: unknown, key = '') => {
+      if (Array.isArray(v)) v.forEach((x) => collect(x, key));
+      else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => collect(x, k));
+      else if (typeof v === 'number' && /taskid/i.test(key)) ids.add(v);
+    };
+    for (const p of built.people) {
+      const cell = p.cells.find((c) => c.metric === metric)!;
+      const details = metric === 'C6' ? (built.c6On ? { meetings: await meetingsOf(p.userId) } : null) : p.rows.get(metric as TrackingMetric)?.details ?? null;
+      collect(details);
+      people.push({ userId: p.userId, name: p.name, role: p.role, cell, details, text: formatCell(cell, infoOf(metric).unit, metric === 'C6' ? built.c6MinSample : built.minSample ?? 5) });
+    }
+    const taskTitles = Object.fromEntries([...ids].map((id) => [id, built.taskTitles.get(id) ?? null]));
+    return { ...head, minSample: built.minSample, c6On: built.c6On, c6MinSample: built.c6MinSample, people, taskTitles };
   }
 }
 

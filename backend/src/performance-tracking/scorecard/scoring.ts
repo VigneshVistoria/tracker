@@ -24,6 +24,7 @@
 //  * A Technical Director override replaces one metric's score (reason
 //    required, audited); the computed score is kept and shown next to it.
 import { METRIC_INFO, TrackingMetric, TRACKING_METRICS } from '../metrics/tracking-metrics';
+import { Bands as MetricBands, scoreWithBands } from '../metric-pages/metric-catalog';
 
 export const COMPETENCIES: Record<string, { label: string; metrics: TrackingMetric[] }> = {
   D: { label: 'Delivery', metrics: ['D1', 'D2', 'D3', 'D4'] },
@@ -97,8 +98,14 @@ export interface PersonScorecard {
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function bandScore(metric: TrackingMetric, value: number, bands: Bands): number {
+// CC-009 Part B (26-11-2026): a metric with its own bands (0-5) uses them;
+// otherwise the shared lists below (1-5).
+export type PerMetricBands = Partial<Record<string, MetricBands>>;
+
+export function bandScore(metric: TrackingMetric, value: number, bands: Bands, perMetric?: PerMetricBands): number {
   const info = METRIC_INFO[metric];
+  const own = perMetric?.[metric];
+  if (own && info.unit !== 'score') return scoreWithBands(metric, value, own);
   if (info.unit === 'percent') {
     const v = info.higherIsBetter ? value : 100 - value;
     const i = bands.percentBands.findIndex((b) => v >= b);
@@ -164,7 +171,7 @@ export function combineRows(metric: TrackingMetric, rows: SnapshotRowLike[]): { 
 export function scorePerson(
   userId: number,
   rows: SnapshotRowLike[],
-  options: { bands: Bands; minSample: number; releaseMinSample?: number; securityMinSample?: number; clientMinSample?: number; overrides: ActiveOverride[] },
+  options: { bands: Bands; metricBands?: PerMetricBands; minSample: number; releaseMinSample?: number; securityMinSample?: number; clientMinSample?: number; overrides: ActiveOverride[] },
 ): PersonScorecard {
   const mine = rows.filter((r) => r.userId === userId);
   const scoring = mine.filter((r) => r.phase === 'scoring');
@@ -181,7 +188,7 @@ export function scorePerson(
     else if (combined.value === null || combined.sample < minSampleFor(metric, options.minSample, options.releaseMinSample, options.securityMinSample, options.clientMinSample)) state = 'not_enough_data';
     else {
       state = 'scored';
-      computed = bandScore(metric, combined.value, options.bands);
+      computed = bandScore(metric, combined.value, options.bands, options.metricBands);
     }
     // An override applies only where a score is shown at all (never in
     // Baseline, never on an unscored metric).

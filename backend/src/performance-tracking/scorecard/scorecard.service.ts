@@ -18,6 +18,7 @@ import { MeetingAttendanceService } from '../../meeting-attendance/meeting-atten
 import { C6_INFO, applyC6 } from '../../meeting-attendance/meeting-attendance';
 import { startOfDayInZone } from '../../team-settings/time-zone';
 import { OWN_METRICS_REFUSAL, OwnMetricsVisibilityService } from '../own-metrics-visibility.service';
+import { MetricBandsService } from '../metric-pages/metric-bands.service';
 import { addCalendarDays } from '../../performance-metrics/working-days';
 
 // See everyone's scorecard (2026-10-30, the user's rule). A developer,
@@ -53,6 +54,7 @@ export class ScorecardService {
     private dataSource: DataSource,
     private meetingAttendance: MeetingAttendanceService,
     private ownMetrics: OwnMetricsVisibilityService,
+    private metricBands: MetricBandsService,
   ) {}
 
   // 2026-11-11 (the user): a developer, designer or DevOps sees their own
@@ -121,12 +123,15 @@ export class ScorecardService {
         ).map((r) => ({ ...r, value: r.value === null ? null : Number(r.value) }))
       : [];
     const overrides = date ? await this.activeOverrides(tenantId, date, onlyUserId) : [];
+    // CC-009 Part B: per-metric bands (seeded from the shared lists).
+    const metricBands = await this.metricBands.all(tenantId, thresholds);
     const hidden = new Set(users.filter((u) => hiddenFromScorecard(u.email)).map((u) => u.id));
     const userIds = [...new Set(rows.map((r) => r.userId))].filter((id) => (onlyUserId === undefined || id === onlyUserId) && !hidden.has(id));
     let cards: Array<PersonScorecard & { name: string; email: string; role: string }> = userIds
       .map((userId) => ({
         ...scorePerson(userId, rows, {
           bands: thresholds,
+          metricBands,
           minSample: metricSettings.minSample,
           releaseMinSample: thresholds.releaseMinSample,
           securityMinSample: thresholds.securityMinSample,
@@ -161,6 +166,7 @@ export class ScorecardService {
           minSample: c6.meetingMinSample,
           countInScores: c6.meetingCountInScores,
           percentBands: thresholds.percentBands,
+          bands: metricBands.C6 ?? undefined,
           projects: [...new Set(scoring.map((r) => r.projectId))],
         });
       });

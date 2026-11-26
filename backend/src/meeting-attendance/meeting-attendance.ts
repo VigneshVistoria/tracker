@@ -254,7 +254,7 @@ export function applyC6<
 >(
   card: Card,
   c6: ReturnType<typeof c6Summary>,
-  options: { phase: 'baseline' | 'scoring'; minSample: number; countInScores: boolean; percentBands: number[]; projects: number[] },
+  options: { phase: 'baseline' | 'scoring'; minSample: number; countInScores: boolean; percentBands: number[]; projects: number[]; bands?: Array<number | null> },
 ): Card {
   const baseline = options.phase === 'baseline' || card.state === 'baseline';
   let state: 'baseline' | 'not_enough_data' | 'not_scored' | 'scored';
@@ -264,8 +264,15 @@ export function applyC6<
   else if (!options.countInScores) state = 'not_scored';
   else {
     state = 'scored';
-    const i = options.percentBands.findIndex((b) => c6.value! >= b);
-    score = i === -1 ? 1 : 5 - i;
+    if (options.bands) {
+      // CC-009 Part B: C6's own bands (0-5), higher is better.
+      const b = options.bands;
+      const j = b.findIndex((x) => x === null || c6.value! >= x);
+      score = j === -1 ? 0 : b[j] === null ? 1 : 5 - j;
+    } else {
+      const i = options.percentBands.findIndex((b) => c6.value! >= b);
+      score = i === -1 ? 1 : 5 - i;
+    }
   }
   const row = {
     ...C6_INFO,

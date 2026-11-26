@@ -1,0 +1,109 @@
+/* Metric pages (CC-009 Part B, 26-11-2026) - additions to
+   weeklyFigures.module.css. Tokens only. */
+
+.list {
+  margin: 0;
+  padding: 0 var(--ds-space-5) var(--ds-space-4) var(--ds-space-8);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-primary);
+  line-height: 1.6;
+}
+
+.list li {
+  margin-bottom: var(--ds-space-1);
+}
+
+.missing {
+  color: var(--ds-text-secondary);
+}
+
+.bands {
+  margin: 0 var(--ds-space-5) var(--ds-space-3);
+  border-collapse: collapse;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-primary);
+}
+
+.bands th,
+.bands td {
+  padding: var(--ds-space-1) var(--ds-space-4) var(--ds-space-1) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--glass-divider);
+}
+
+.bands thead th {
+  font-weight: var(--ds-weight-semibold);
+  color: var(--ds-text-secondary);
+}
+
+.bands tbody th {
+  font-weight: var(--ds-weight-semibold);
+  width: 4rem;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--ds-weight-semibold);
+  color: var(--ds-text-link);
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.linkButton:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--ds-border-focus);
+  outline-offset: 2px;
+}
+
+.form {
+  padding: 0 var(--ds-space-5) var(--ds-space-4);
+}
+
+.formNote {
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+}
+
+.inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-3);
+}
+
+.input {
+  width: 7rem;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--glass-solid);
+  font: inherit;
+  font-weight: var(--ds-weight-regular);
+  color: var(--ds-text-primary);
+}
+
+.actions {
+  display: flex;
+  gap: var(--ds-space-2);
+}
+
+.filters {
+  padding: 0 var(--ds-space-5) var(--ds-space-3);
+}
+
+@media (max-width: 640px) {
+  .inputs {
+    flex-direction: column;
+  }
+
+  .input {
+    width: 100%;
+  }
+}

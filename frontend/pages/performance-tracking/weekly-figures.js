@@ -29,6 +29,8 @@ export default function WeeklyFiguresPage() {
   const [person, setPerson] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // CC-009 Part B: switch "metric_pages" - legend codes link to their page.
+  const [metricPages, setMetricPages] = useState(false);
   const { week, projectId, user } = router.query;
   const selected = user ? Number(user) : null;
   const params = useCallback(
@@ -51,6 +53,9 @@ export default function WeeklyFiguresPage() {
       return;
     }
     setRole(JSON.parse(stored).role);
+    apiFetch('/performance-tracking/metric-pages/me')
+      .then((r) => setMetricPages(!!r.canOpen))
+      .catch(() => setMetricPages(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady]);
 
@@ -163,7 +168,7 @@ export default function WeeklyFiguresPage() {
               </div>
             )}
             {!current && !error && <LoadingState />}
-            {!selected && data && <WeekTable data={data} />}
+            {!selected && data && <WeekTable data={data} metricPages={metricPages} />}
             {selected && person && <PersonView person={person} backHref={{ query: Object.fromEntries(Object.entries(router.query).filter(([k]) => k !== 'user')) }} />}
           </>
         )}
@@ -172,7 +177,7 @@ export default function WeeklyFiguresPage() {
   );
 }
 
-function WeekTable({ data }) {
+function WeekTable({ data, metricPages }) {
   const router = useRouter();
   const unitOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.unit]));
   const labelOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.label]));
@@ -266,7 +271,19 @@ function WeekTable({ data }) {
           <ul className={styles.legendList}>
             {metrics.map((m) => (
               <li key={m}>
-                <strong>{m}</strong> {labelOf[m]}
+                {metricPages ? (
+                  <Link
+                    href={{ pathname: `/performance-tracking/metrics/${m}`, query: { week: data.week.monday, projectId: data.project.id } }}
+                    className={styles.personLink}
+                    aria-label={`${m} ${labelOf[m]} - open the metric page`}
+                  >
+                    <strong>{m}</strong> {labelOf[m]}
+                  </Link>
+                ) : (
+                  <>
+                    <strong>{m}</strong> {labelOf[m]}
+                  </>
+                )}
               </li>
             ))}
           </ul>

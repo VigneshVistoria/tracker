@@ -59,6 +59,7 @@ import { TaskProgressNote } from './task-activity/task-progress-note.entity';
 import { PerformanceMetricSnapshot } from './performance-tracking/metrics/performance-metric-snapshot.entity';
 import { PerformanceMetricRun } from './performance-tracking/metrics/performance-metric-run.entity';
 import { PerformanceScoreOverride } from './performance-tracking/scorecard/performance-score-override.entity';
+import { PerformanceMetricBand } from './performance-tracking/metric-pages/performance-metric-band.entity';
 import { PersonWorkCalendar } from './work-calendar/person-work-calendar.entity';
 import { PersonLeave } from './work-calendar/person-leave.entity';
 import { CountryHoliday } from './work-calendar/country-holiday.entity';
@@ -216,6 +217,7 @@ import { TaskQaReviewAttachment } from './tasks/task-qa-review-attachment.entity
           PerformanceMetricSnapshot,
           PerformanceMetricRun,
           PerformanceScoreOverride,
+          PerformanceMetricBand,
           PersonWorkCalendar,
           PersonLeave,
           CountryHoliday,

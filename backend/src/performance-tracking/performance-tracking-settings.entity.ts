@@ -220,6 +220,12 @@ export class PerformanceTrackingSettings {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   ownMetricsRoles: UserRole[];
 
+  // CC-009 Part B (26-11-2026): switch "metric_pages" - the roles that may
+  // open the per-metric pages ([] = OFF). Read and saved ONLY by
+  // MetricPagesService (Admin/PM, audited).
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  metricPagesRoles: UserRole[];
+
   @UpdateDateColumn()
   updatedAt: Date;
 

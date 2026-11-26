@@ -20,6 +20,11 @@ import { OwnMetricsVisibilityController } from './own-metrics-visibility.control
 import { PerformanceMetricsModule } from '../performance-metrics/performance-metrics.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { MeetingAttendanceModule } from '../meeting-attendance/meeting-attendance.module';
+import { PerformanceTrackingSettings } from './performance-tracking-settings.entity';
+import { PerformanceMetricBand } from './metric-pages/performance-metric-band.entity';
+import { MetricBandsService } from './metric-pages/metric-bands.service';
+import { MetricPagesService } from './metric-pages/metric-pages.service';
+import { MetricPagesController } from './metric-pages/metric-pages.controller';
 
 // Performance Tracking, Wave 1 (2026-10-28). task_status_events is written
 // by database triggers, not here - see ./task-status-event.entity.ts.
@@ -27,7 +32,7 @@ import { MeetingAttendanceModule } from '../meeting-attendance/meeting-attendanc
 // B4: the settings service lives in PerformanceTrackingCoreModule.
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Project, User, PerformanceMetricSnapshot, PerformanceMetricRun, PerformanceScoreOverride]),
+    TypeOrmModule.forFeature([Project, User, PerformanceMetricSnapshot, PerformanceMetricRun, PerformanceScoreOverride, PerformanceTrackingSettings, PerformanceMetricBand]),
     PerformanceTrackingCoreModule,
     WorkCalendarModule,
     UsersModule,
@@ -37,8 +42,8 @@ import { MeetingAttendanceModule } from '../meeting-attendance/meeting-attendanc
     TenantsModule,
     MeetingAttendanceModule,
   ],
-  controllers: [PerformanceTrackingController, ScorecardController, ScorecardFeedController, OwnMetricsVisibilityController],
-  providers: [TrackingMetricsService, ScorecardService, WeeklyFiguresService],
+  controllers: [PerformanceTrackingController, ScorecardController, ScorecardFeedController, OwnMetricsVisibilityController, MetricPagesController],
+  providers: [TrackingMetricsService, ScorecardService, WeeklyFiguresService, MetricBandsService, MetricPagesService],
   // Settings service for TaskActivityModule and the rest.
   exports: [PerformanceTrackingCoreModule],
 })

@@ -74,6 +74,8 @@ export default function PerformanceTrackingSettingsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   // "Show own performance metrics to team members" (2026-11-11) - Admin only.
   const [ownMetrics, setOwnMetrics] = useState(null);
+  // CC-009 Part B: switch "metric_pages" - Admin and Program Manager.
+  const [metricPages, setMetricPages] = useState(null);
 
   const loadRuns = () =>
     apiFetch('/performance-tracking/runs')
@@ -101,6 +103,9 @@ export default function PerformanceTrackingSettingsPage() {
     }
     setIsAdmin(role === 'admin');
     load();
+    apiFetch('/performance-tracking/metric-pages/switch')
+      .then(setMetricPages)
+      .catch(() => setMetricPages(null));
     if (role === 'admin') {
       apiFetch('/own-metrics-visibility')
         .then(setOwnMetrics)
@@ -364,6 +369,53 @@ export default function PerformanceTrackingSettingsPage() {
             </form>
           )}
 
+          {metricPages && (
+            <form
+              className={styles.card}
+              style={{ marginBottom: 'var(--ds-space-4)' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy('metricPages');
+                setError('');
+                try {
+                  setMetricPages(await apiFetch('/performance-tracking/metric-pages/switch', { method: 'PATCH', body: JSON.stringify({ roles: metricPages.roles }) }));
+                  showToast('Saved - people may need to reload to see the change', 'success');
+                } catch (err) {
+                  setError(err.message);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              <h2 className={styles.cardTitle}>Metric pages (metric_pages)</h2>
+              <p className={styles.helpText} style={{ marginTop: 0 }}>
+                One page per Weekly figures code: definition, how it is measured, score bands (editable there, recorded), data captured, and
+                the evidence with an Excel export. The codes in the Weekly figures legend become links. Evidence is for Program Managers only.
+                Nothing ticked = off. Every save is recorded.
+              </p>
+              <fieldset style={{ border: 0, padding: 0, margin: '0 0 var(--ds-space-3)' }}>
+                <legend className={styles.label}>Roles that can open the metric pages</legend>
+                {metricPages.choices.map((r) => (
+                  <label key={r} style={{ display: 'flex', gap: 'var(--ds-space-2)', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={metricPages.roles.includes(r)}
+                      onChange={() =>
+                        setMetricPages((o) => ({ ...o, roles: o.roles.includes(r) ? o.roles.filter((x) => x !== r) : [...o.roles, r] }))
+                      }
+                    />
+                    {{ program_manager: 'Program Manager', admin: 'Admin' }[r] || r}
+                  </label>
+                ))}
+              </fieldset>
+              <div className={styles.actions}>
+                <button className={styles.button} type="submit" disabled={busy !== null}>
+                  {busy === 'metricPages' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          )}
+
           <form className={styles.card} onSubmit={save}>
             <h2 className={styles.cardTitle}>Rules</h2>
             <p className={styles.helpText} style={{ marginTop: 0 }}>
@@ -397,6 +449,10 @@ export default function PerformanceTrackingSettingsPage() {
               </select>
             </div>
 
+            <p className={styles.helpText}>
+              Since 26-11-2026 every scored metric has its own bands (0-5), set on its metric page and copied from the two lists below on
+              that day. The lists below now only apply to a metric that has no bands of its own.
+            </p>
             <fieldset style={fieldset}>
               <legend className={styles.label}>Score bands for percent metrics (score 5, 4, 3, 2 at or above; below the last = 1). Default 95 / 85 / 70 / 50</legend>
               <div style={inline}>
