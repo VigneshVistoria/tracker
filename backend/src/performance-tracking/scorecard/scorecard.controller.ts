@@ -2,9 +2,18 @@ import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Patch,
 import { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { UsersService } from '../../users/users.service';
-import { ScorecardService } from './scorecard.service';
+import { ArrayMaxSize, IsArray, IsIn } from 'class-validator';
+import { UserRole } from '../../users/user.entity';
+import { SCORE_PREVIEW_ROLE_CHOICES, ScorecardService } from './scorecard.service';
 import { WeeklyFiguresService } from './weekly-figures.service';
 import { CreateScoreOverrideDto, RemoveScoreOverrideDto } from '../dto/scorecard.dto';
+
+export class ScorePreviewSwitchDto {
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsIn(SCORE_PREVIEW_ROLE_CHOICES, { each: true })
+  roles: UserRole[];
+}
 
 const dateOf = (date: string | undefined) => {
   if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('date must be YYYY-MM-DD.');
@@ -41,9 +50,21 @@ export class ScorecardController {
     return { visible: await this.scorecard.anyTracking(req.user.tenantId) };
   }
 
+  // CC-012: ?preview=1 = "Preview scores" during the Baseline (switch
+  // score_preview, PM/Admin; nothing saved; audited).
   @Get()
-  async list(@Query('date') date: string | undefined, @Req() req: any) {
-    return this.scorecard.list(await this.me(req), dateOf(date));
+  async list(@Query('date') date: string | undefined, @Query('preview') preview: string | undefined, @Req() req: any) {
+    return this.scorecard.list(await this.me(req), dateOf(date), preview === '1' || preview === 'true');
+  }
+
+  @Get('preview-switch')
+  async getPreviewSwitch(@Req() req: any) {
+    return this.scorecard.getPreviewSwitch(await this.me(req));
+  }
+
+  @Patch('preview-switch')
+  async savePreviewSwitch(@Body() dto: ScorePreviewSwitchDto, @Req() req: any) {
+    return this.scorecard.savePreviewSwitch(await this.me(req), dto.roles);
   }
 
   // PM and Admin only; audited.
@@ -82,8 +103,8 @@ export class ScorecardController {
   }
 
   @Get('people/:userId')
-  async person(@Param('userId', ParseIntPipe) userId: number, @Query('date') date: string | undefined, @Req() req: any) {
-    return this.scorecard.person(await this.me(req), userId, dateOf(date));
+  async person(@Param('userId', ParseIntPipe) userId: number, @Query('date') date: string | undefined, @Query('preview') preview: string | undefined, @Req() req: any) {
+    return this.scorecard.person(await this.me(req), userId, dateOf(date), preview === '1' || preview === 'true');
   }
 
   @Post('overrides')

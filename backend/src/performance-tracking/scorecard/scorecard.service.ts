@@ -12,7 +12,7 @@ import { projectTrackingPhase } from '../performance-tracking';
 import { PerformanceMetricSnapshot } from '../metrics/performance-metric-snapshot.entity';
 import { METRIC_INFO, TRACKING_METRICS } from '../metrics/tracking-metrics';
 import { PerformanceScoreOverride } from './performance-score-override.entity';
-import { ActiveOverride, COMPETENCIES, PersonScorecard, SnapshotRowLike, UNSCORED_METRICS, scorePerson } from './scoring';
+import { ActiveOverride, COMPETENCIES, PersonScorecard, SnapshotRowLike, UNSCORED_METRICS, scorePerson, asPreviewRows } from './scoring';
 import { CreateScoreOverrideDto, RemoveScoreOverrideDto } from '../dto/scorecard.dto';
 import { MeetingAttendanceService } from '../../meeting-attendance/meeting-attendance.service';
 import { C6_INFO, applyC6 } from '../../meeting-attendance/meeting-attendance';
@@ -36,7 +36,17 @@ export const SCORECARD_AUDIT = {
   OVERRIDE_SET: 'performance_score_override_set',
   OVERRIDE_REMOVED: 'performance_score_override_removed',
   EXPORTED: 'performance_scorecard_exported',
+  PREVIEW_VIEWED: 'performance_score_preview_viewed',
+  PREVIEW_SWITCH_UPDATED: 'score_preview_switch_updated',
 } as const;
+
+// CC-012 (26-11-2026): "Preview scores" during the Baseline - scores from
+// the rows collected so far with the current bands, as if the Baseline were
+// over. PM/Admin only (whoever the switch "score_preview" lists); nothing is
+// saved, overrides are not applied, the Baseline end date and the official
+// scores are untouched; every preview view is audited.
+export const SCORE_PREVIEW_ROLE_CHOICES: UserRole[] = [UserRole.PROGRAM_MANAGER, UserRole.ADMIN];
+export const SCORE_PREVIEW_LABEL = 'Preview – not official';
 
 type Viewer = Pick<User, 'id' | 'email' | 'role' | 'tenantId'>;
 
@@ -105,7 +115,7 @@ export class ScorecardService {
   }
 
   // Cards for one night: everyone the viewer may see (onlyUserId narrows).
-  private async build(tenantId: number, date: string | null, onlyUserId?: number) {
+  private async build(tenantId: number, date: string | null, onlyUserId?: number, preview = false) {
     const [thresholds, metricSettings, users, projects] = await Promise.all([
       this.tracking.thresholds(tenantId),
       this.metrics.getSettings(tenantId),
@@ -117,12 +127,15 @@ export class ScorecardService {
     const tracked = projects
       .filter((p) => p.performanceTrackingEnabled)
       .map((p) => ({ id: p.id, name: p.name, since: p.performanceTrackingSince ?? null, ...projectTrackingPhase(true, p.performanceTrackingSince ?? null, now, thresholds.baselineDays) }));
-    const rows: SnapshotRowLike[] = date
+    const stored: SnapshotRowLike[] = date
       ? (
           await this.snapshotsRepository.find({ where: { tenantId, snapshotDate: date, ...(onlyUserId ? { userId: onlyUserId } : {}) } })
         ).map((r) => ({ ...r, value: r.value === null ? null : Number(r.value) }))
       : [];
-    const overrides = date ? await this.activeOverrides(tenantId, date, onlyUserId) : [];
+    const rows = preview ? asPreviewRows(stored) : stored;
+    // Preview (CC-012): Baseline rows are scored as if the Baseline were
+    // over - in memory only - and overrides are left out.
+    const overrides = date && !preview ? await this.activeOverrides(tenantId, date, onlyUserId) : [];
     // CC-009 Part B: per-metric bands (seeded from the shared lists).
     const metricBands = await this.metricBands.all(tenantId, thresholds);
     const hidden = new Set(users.filter((u) => hiddenFromScorecard(u.email)).map((u) => u.id));
@@ -193,35 +206,102 @@ export class ScorecardService {
     };
   }
 
-  async list(viewer: Viewer, date?: string) {
+  // --- CC-012 preview ---
+  async previewRoles(tenantId: number): Promise<UserRole[]> {
+    const [row] = await this.dataSource.query(`SELECT "scorePreviewRoles" AS roles FROM performance_tracking_settings WHERE "tenantId" = $1`, [tenantId]);
+    return ((row?.roles ?? []) as UserRole[]).filter((r) => SCORE_PREVIEW_ROLE_CHOICES.includes(r));
+  }
+
+  private async canPreview(viewer: Viewer) {
+    return SCORE_PREVIEW_ROLE_CHOICES.includes(viewer.role) && (await this.previewRoles(viewer.tenantId)).includes(viewer.role);
+  }
+
+  private async assertPreview(viewer: Viewer) {
+    if (!(await this.canPreview(viewer))) throw new ForbiddenException('Score preview is not switched on for your role.');
+  }
+
+  private previewAudit(viewer: Viewer, date: string | null, personUserId: number | null) {
+    return this.auditLogService.record({
+      userId: viewer.id,
+      userEmail: viewer.email,
+      userRole: viewer.role,
+      action: SCORECARD_AUDIT.PREVIEW_VIEWED,
+      tenantId: viewer.tenantId,
+      entityType: personUserId ? 'User' : 'Scorecard',
+      entityId: personUserId ?? undefined,
+      details: { snapshotDate: date, personUserId },
+    });
+  }
+
+  private assertPreviewSwitchEditor(viewer: Viewer) {
+    if (!SCORE_PREVIEW_ROLE_CHOICES.includes(viewer.role)) throw new ForbiddenException('Only an Admin or Programme Manager can change this.');
+  }
+
+  async getPreviewSwitch(viewer: Viewer) {
+    this.assertPreviewSwitchEditor(viewer);
+    return { roles: await this.previewRoles(viewer.tenantId), choices: SCORE_PREVIEW_ROLE_CHOICES };
+  }
+
+  async savePreviewSwitch(viewer: Viewer, roles: unknown) {
+    this.assertPreviewSwitchEditor(viewer);
+    if (!Array.isArray(roles) || roles.some((r) => !SCORE_PREVIEW_ROLE_CHOICES.includes(r as UserRole))) {
+      throw new BadRequestException(`Roles must be from: ${SCORE_PREVIEW_ROLE_CHOICES.join(', ')}.`);
+    }
+    const after = [...new Set(roles as UserRole[])];
+    const before = await this.previewRoles(viewer.tenantId);
+    await this.dataSource.query(
+      `INSERT INTO performance_tracking_settings ("tenantId", "scorePreviewRoles", "updatedByUserId") VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT ("tenantId") DO UPDATE SET "scorePreviewRoles" = EXCLUDED."scorePreviewRoles", "updatedByUserId" = EXCLUDED."updatedByUserId", "updatedAt" = now()`,
+      [viewer.tenantId, JSON.stringify(after), viewer.id],
+    );
+    await this.auditLogService.record({
+      userId: viewer.id,
+      userEmail: viewer.email,
+      userRole: viewer.role,
+      action: SCORECARD_AUDIT.PREVIEW_SWITCH_UPDATED,
+      tenantId: viewer.tenantId,
+      entityType: 'PerformanceTrackingSettings',
+      entityId: viewer.tenantId,
+      details: { switch: 'score_preview', before, after },
+    });
+    return { roles: after, choices: SCORE_PREVIEW_ROLE_CHOICES };
+  }
+
+  async list(viewer: Viewer, date?: string, preview = false) {
     if (!this.seesAll(viewer) && !DEVELOPER_EQUIVALENT_ROLES.includes(viewer.role)) {
       throw new ForbiddenException('The scorecard is not available for your role.');
     }
     await this.assertOwnAllowed(viewer);
     const tenantId = viewer.tenantId;
+    if (preview) await this.assertPreview(viewer);
     const night = date ?? (await this.latestDate(tenantId));
-    const built = await this.build(tenantId, night, this.seesAll(viewer) ? undefined : viewer.id);
+    const built = await this.build(tenantId, night, this.seesAll(viewer) ? undefined : viewer.id, preview);
+    if (preview) await this.previewAudit(viewer, night, null);
     const { rows, names, ...rest } = built;
     return {
       ...rest,
+      preview: preview ? { label: SCORE_PREVIEW_LABEL } : null,
+      canPreview: await this.canPreview(viewer),
       seesEveryone: this.seesAll(viewer),
       canExport: SCORECARD_EXPORT_ROLES.includes(viewer.role),
-      canOverride: built.overrideUserIds.includes(viewer.id),
+      canOverride: !preview && built.overrideUserIds.includes(viewer.id),
       // No per-metric details in the list - see person().
       cards: built.cards.map(({ metrics, ...card }) => ({ ...card, metrics: metrics.map(({ projects, ...m }) => m) })),
     };
   }
 
   // One card with the raw details behind each metric, per project.
-  async person(viewer: Viewer, userId: number, date?: string) {
+  async person(viewer: Viewer, userId: number, date?: string, preview = false) {
     this.assertCanSee(viewer, userId);
     await this.assertOwnAllowed(viewer);
+    if (preview) await this.assertPreview(viewer);
     const tenantId = viewer.tenantId;
     const target = await this.usersService.findByIdAndTenant(userId, tenantId);
     // Hidden test accounts: no page at all (their raw rows would show here).
     if (!target || hiddenFromScorecard(target.email)) throw new NotFoundException(`User #${userId} not found`);
     const night = date ?? (await this.latestDate(tenantId));
-    const built = await this.build(tenantId, night, userId);
+    const built = await this.build(tenantId, night, userId, preview);
+    if (preview) await this.previewAudit(viewer, night, userId);
     const card = built.cards[0] ?? null;
     const history = await this.overridesRepository.find({ where: { tenantId, userId }, order: { createdAt: 'DESC', id: 'DESC' } });
     const nameOf = (id: number | null) => (id ? built.names.get(id)?.name ?? `User #${id}` : null);
@@ -232,7 +312,9 @@ export class ScorecardService {
       bands: built.bands,
       metricInfo: built.metricInfo,
       competencies: built.competencies,
-      canOverride: built.overrideUserIds.includes(viewer.id) && viewer.id !== userId,
+      preview: preview ? { label: SCORE_PREVIEW_LABEL } : null,
+      canPreview: await this.canPreview(viewer),
+      canOverride: !preview && built.overrideUserIds.includes(viewer.id) && viewer.id !== userId,
       user: { id: target.id, name: target.fullName || target.email, email: target.email, role: target.role },
       card,
       details: built.rows.map((r) => ({ projectId: r.projectId, metric: r.metric, phase: r.phase, value: r.value, sample: r.sample, details: r.details })),

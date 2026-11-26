@@ -63,10 +63,13 @@ export default function ScorecardPage() {
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState(null);
   const selected = router.query.user ? Number(router.query.user) : null;
+  // CC-012: "Preview scores (PM only)" - ?preview=1, kept across the views.
+  const preview = router.query.preview === '1';
+  const previewQs = preview ? '?preview=1' : '';
 
   const loadList = useCallback(
     () =>
-      apiFetch('/performance-tracking/scorecard')
+      apiFetch(`/performance-tracking/scorecard${previewQs}`)
         .then((l) => {
           setList(l);
           // A developer goes straight to their own card.
@@ -74,14 +77,17 @@ export default function ScorecardPage() {
         })
         .catch((err) => setError(err.message)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selected],
+    [selected, previewQs],
   );
-  const loadPerson = useCallback((id) => {
-    setPerson(null);
-    return apiFetch(`/performance-tracking/scorecard/people/${id}`)
-      .then(setPerson)
-      .catch((err) => setError(err.message));
-  }, []);
+  const loadPerson = useCallback(
+    (id) => {
+      setPerson(null);
+      return apiFetch(`/performance-tracking/scorecard/people/${id}${previewQs}`)
+        .then(setPerson)
+        .catch((err) => setError(err.message));
+    },
+    [previewQs],
+  );
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -90,9 +96,10 @@ export default function ScorecardPage() {
       return;
     }
     setRole(JSON.parse(localStorage.getItem('user')).role);
+    setError('');
     loadList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router.isReady]);
+  }, [router.isReady, previewQs]);
   useEffect(() => {
     if (selected) loadPerson(selected);
     else setPerson(null);
@@ -108,6 +115,14 @@ export default function ScorecardPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const anyBaseline = !!list?.projects?.some((p) => p.phase === 'baseline');
+  const setPreview = (on) => {
+    const query = { ...router.query };
+    if (on) query.preview = '1';
+    else delete query.preview;
+    router.push({ query }, undefined, { shallow: true });
   };
 
   const afterOverride = async (updated, message) => {
@@ -135,12 +150,39 @@ export default function ScorecardPage() {
             )}
           </p>
         </div>
-        {list?.canExport && (
+        {list?.canExport && !preview && (
           <Button variant="secondary" onClick={exportExcel} loading={busy} disabled={!list.snapshotDate}>
             Export to Excel
           </Button>
         )}
       </div>
+
+      {list?.canPreview && (anyBaseline || preview) && (
+        <div className={styles.card} style={{ marginBottom: 'var(--ds-space-4)' }}>
+          <label style={{ display: 'flex', gap: 'var(--ds-space-2)', alignItems: 'center', fontWeight: 600 }}>
+            <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} />
+            Preview scores (PM only)
+          </label>
+          <p className={styles.helpText} style={{ margin: 'var(--ds-space-1) 0 0' }}>
+            Scores from the data collected so far with the current bands, as if the Baseline were over. Not saved, not official, no
+            overrides; the Baseline end date and the official scores do not change. Every preview is recorded.
+          </p>
+        </div>
+      )}
+      {preview && list?.preview && (
+        <div
+          role="status"
+          style={{
+            margin: '0 0 var(--ds-space-4)',
+            padding: 'var(--ds-space-3) var(--ds-space-4)',
+            borderRadius: 'var(--ds-radius-md)',
+            border: '2px dashed var(--ds-color-warning, #b45309)',
+            fontWeight: 700,
+          }}
+        >
+          {list.preview.label} - these scores are a preview from Baseline data and are not the official scores.
+        </div>
+      )}
 
       {error && <div className={styles.error} role="alert">{error}</div>}
       {!list && !error && <LoadingState />}
@@ -166,7 +208,7 @@ export default function ScorecardPage() {
               <thead>
                 <tr>
                   <th>Person</th>
-                  <th>Overall</th>
+                  <th>{preview ? 'Overall (preview – not official)' : 'Overall'}</th>
                   {list.competencies.map((c) => (
                     <th key={c.key}>{c.label}</th>
                   ))}
@@ -181,7 +223,7 @@ export default function ScorecardPage() {
                 {list.cards.map((c) => (
                   <tr key={c.userId}>
                     <td>
-                      <Link href={{ query: { user: c.userId } }} shallow>
+                      <Link href={{ query: { user: c.userId, ...(preview ? { preview: '1' } : {}) } }} shallow>
                         {c.name}
                       </Link>
                     </td>
@@ -199,7 +241,7 @@ export default function ScorecardPage() {
 
       {selected && !person && !error && <LoadingState />}
       {selected && person && (
-        <PersonCard person={person} showBack={list?.seesEveryone} onOverride={(m) => setDialog({ type: 'set', metric: m })} onRemove={(m) => setDialog({ type: 'remove', metric: m })} />
+        <PersonCard person={person} showBack={list?.seesEveryone} preview={preview} onOverride={(m) => setDialog({ type: 'set', metric: m })} onRemove={(m) => setDialog({ type: 'remove', metric: m })} />
       )}
 
       {dialog && person && (
@@ -209,7 +251,7 @@ export default function ScorecardPage() {
   );
 }
 
-function PersonCard({ person, showBack, onOverride, onRemove }) {
+function PersonCard({ person, showBack, preview, onOverride, onRemove }) {
   const card = person.card;
   const detailsFor = (metric) => person.details.filter((d) => d.metric === metric);
   const projectName = (id) => person.projects.find((p) => p.id === id)?.name || `Project #${id}`;
@@ -217,13 +259,21 @@ function PersonCard({ person, showBack, onOverride, onRemove }) {
     <>
       {showBack && (
         <p style={{ marginTop: 0 }}>
-          <Link href={{ query: {} }} shallow>
+          <Link href={{ query: preview ? { preview: '1' } : {} }} shallow>
             ← Everyone
           </Link>
         </p>
       )}
       <div className={styles.card} style={{ marginBottom: 'var(--space-4)' }}>
-        <h2 className={styles.cardTitle}>{person.user.name}</h2>
+        <h2 className={styles.cardTitle}>
+          {person.user.name}
+          {person.preview && (
+            <>
+              {' '}
+              <Badge tone="warning">{person.preview.label}</Badge>
+            </>
+          )}
+        </h2>
         {!card ? (
           <p className={styles.helpText} style={{ margin: 0 }}>No results yet for {person.snapshotDate ? formatDate(person.snapshotDate) : 'any night'}.</p>
         ) : (

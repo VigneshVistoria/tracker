@@ -1,4 +1,4 @@
-import { bandScore, combineRows, scorePerson, SnapshotRowLike } from '../src/performance-tracking/scorecard/scoring';
+import { asPreviewRows, bandScore, combineRows, scorePerson, SnapshotRowLike } from '../src/performance-tracking/scorecard/scoring';
 import { feedConfig, keyMatches } from '../src/performance-tracking/scorecard/scorecard-feed.controller';
 
 // Performance Tracking B3 (2026-10-30): bands, combining projects,
@@ -156,5 +156,27 @@ describe('Performance Tracking B3 scoring', () => {
     expect(keyMatches('k'.repeat(40), 'k'.repeat(40))).toBe(true);
     expect(keyMatches('k'.repeat(39), 'k'.repeat(40))).toBe(false);
     expect(keyMatches(undefined, 'k'.repeat(40))).toBe(false);
+  });
+
+  // CC-012: Preview scores during the Baseline.
+  it('preview: Baseline rows are scored with the current (per-metric) bands, in memory only', () => {
+    const baselineRows = [
+      row('D1', { phase: 'baseline', numerator: 9, denominator: 10, sample: 10, value: 90 }),
+      row('C2', { phase: 'baseline', value: 2, numerator: 2, sample: 6 }),
+      row('Q1', { phase: 'baseline', numerator: 1, denominator: 1, sample: 1, value: 100 }),
+    ];
+    const opts = { bands, minSample: 5, overrides: [] };
+    const official = scorePerson(10, baselineRows, opts);
+    expect(official.state).toBe('baseline');
+    expect(official.overall).toBeNull();
+    const preview = scorePerson(10, asPreviewRows(baselineRows), { ...opts, metricBands: { D1: [95, 85, 70, 50, null] } });
+    expect(preview.state).toBe('scored');
+    expect(preview.metrics.find((m) => m.metric === 'D1')).toMatchObject({ state: 'scored', score: 4 });
+    expect(preview.metrics.find((m) => m.metric === 'C2')).toMatchObject({ state: 'scored', score: 3 });
+    expect(preview.metrics.find((m) => m.metric === 'Q1')).toMatchObject({ state: 'not_enough_data', score: null });
+    // Edited bands are used.
+    expect(scorePerson(10, asPreviewRows(baselineRows), { ...opts, metricBands: { D1: [99, 98, 97, 96, 95] } }).metrics.find((m) => m.metric === 'D1')!.score).toBe(0);
+    // The stored rows are not changed.
+    expect(baselineRows.every((r) => r.phase === 'baseline')).toBe(true);
   });
 });

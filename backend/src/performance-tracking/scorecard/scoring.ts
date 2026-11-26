@@ -168,6 +168,12 @@ export function combineRows(metric: TrackingMetric, rows: SnapshotRowLike[]): { 
   return { value: sum('value'), sample, numerator: sum('numerator'), denominator: null };
 }
 
+// CC-012 (26-11-2026) "Preview scores": the rows collected so far scored as
+// if their Baseline were over - in memory only, never stored.
+export function asPreviewRows<T extends { phase: 'baseline' | 'scoring' }>(rows: T[]): T[] {
+  return rows.map((r) => ({ ...r, phase: 'scoring' as const }));
+}
+
 export function scorePerson(
   userId: number,
   rows: SnapshotRowLike[],

@@ -76,6 +76,8 @@ export default function PerformanceTrackingSettingsPage() {
   const [ownMetrics, setOwnMetrics] = useState(null);
   // CC-009 Part B: switch "metric_pages" - Admin and Program Manager.
   const [metricPages, setMetricPages] = useState(null);
+  // CC-012: switch "score_preview" - Admin and Program Manager.
+  const [scorePreview, setScorePreview] = useState(null);
 
   const loadRuns = () =>
     apiFetch('/performance-tracking/runs')
@@ -106,6 +108,9 @@ export default function PerformanceTrackingSettingsPage() {
     apiFetch('/performance-tracking/metric-pages/switch')
       .then(setMetricPages)
       .catch(() => setMetricPages(null));
+    apiFetch('/performance-tracking/scorecard/preview-switch')
+      .then(setScorePreview)
+      .catch(() => setScorePreview(null));
     if (role === 'admin') {
       apiFetch('/own-metrics-visibility')
         .then(setOwnMetrics)
@@ -411,6 +416,53 @@ export default function PerformanceTrackingSettingsPage() {
               <div className={styles.actions}>
                 <button className={styles.button} type="submit" disabled={busy !== null}>
                   {busy === 'metricPages' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {scorePreview && (
+            <form
+              className={styles.card}
+              style={{ marginBottom: 'var(--ds-space-4)' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy('scorePreview');
+                setError('');
+                try {
+                  setScorePreview(await apiFetch('/performance-tracking/scorecard/preview-switch', { method: 'PATCH', body: JSON.stringify({ roles: scorePreview.roles }) }));
+                  showToast('Saved - people may need to reload to see the change', 'success');
+                } catch (err) {
+                  setError(err.message);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              <h2 className={styles.cardTitle}>Preview scores during the Baseline (score_preview)</h2>
+              <p className={styles.helpText} style={{ marginTop: 0 }}>
+                Adds a &quot;Preview scores&quot; toggle to the Scorecard while a project is in its Baseline: scores from the data so far with the
+                current bands, labelled &quot;Preview – not official&quot;. Nothing is saved; the Baseline end date and the official scores do not
+                change. Nothing ticked = off. Every preview and every save here is recorded.
+              </p>
+              <fieldset style={{ border: 0, padding: 0, margin: '0 0 var(--ds-space-3)' }}>
+                <legend className={styles.label}>Roles that can preview scores</legend>
+                {scorePreview.choices.map((r) => (
+                  <label key={r} style={{ display: 'flex', gap: 'var(--ds-space-2)', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={scorePreview.roles.includes(r)}
+                      onChange={() =>
+                        setScorePreview((o) => ({ ...o, roles: o.roles.includes(r) ? o.roles.filter((x) => x !== r) : [...o.roles, r] }))
+                      }
+                    />
+                    {{ program_manager: 'Program Manager', admin: 'Admin' }[r] || r}
+                  </label>
+                ))}
+              </fieldset>
+              <div className={styles.actions}>
+                <button className={styles.button} type="submit" disabled={busy !== null}>
+                  {busy === 'scorePreview' ? 'Saving...' : 'Save'}
                 </button>
               </div>
             </form>

@@ -226,6 +226,12 @@ export class PerformanceTrackingSettings {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   metricPagesRoles: UserRole[];
 
+  // CC-012 (26-11-2026): switch "score_preview" - roles (PM/Admin) that may
+  // see "Preview scores" on the Scorecard during the Baseline ([] = OFF).
+  // Read and saved ONLY by ScorecardService (audited).
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  scorePreviewRoles: UserRole[];
+
   @UpdateDateColumn()
   updatedAt: Date;
 
