@@ -269,7 +269,69 @@
   color: var(--ds-color-error-dark);
 }
 
+/* Work status (2026-11-26, switch "mywork_work_status"): filter buttons
+   over the Working list and one line under each title. Text only. */
+.wsFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-5);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.wsFilterLabel {
+  margin-right: var(--ds-space-1);
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  color: var(--ds-text-secondary);
+}
+
+.wsFilterButton {
+  padding: var(--ds-space-1) var(--ds-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--ds-radius-full);
+  background: transparent;
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+  cursor: pointer;
+}
+
+.wsFilterButton[aria-pressed='true'] {
+  border-color: var(--ds-text-primary);
+  color: var(--ds-text-primary);
+  font-weight: 600;
+}
+
+.wsFilterButton:focus-visible {
+  outline: 2px solid var(--ds-border-focus);
+  outline-offset: 2px;
+}
+
+.workStatus {
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ws_waiting,
+.ws_reviewing {
+  color: var(--ds-text-primary);
+  font-weight: 600;
+}
+
+.ws_blocked {
+  color: var(--ds-color-error-dark);
+  font-weight: 600;
+}
+
 @media (max-width: 640px) {
+  .wsFilter {
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+
   .toggle {
     display: grid;
     min-width: 0;

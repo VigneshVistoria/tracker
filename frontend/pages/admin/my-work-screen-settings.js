@@ -23,6 +23,9 @@ export default function MyWorkScreenSettingsPage() {
   const [data, setData] = useState(null);
   const [enabled, setEnabled] = useState(false);
   const [pilots, setPilots] = useState([]);
+  // "mywork_work_status" switch (2026-11-26): Work status line + filter on
+  // My work and Team tasks. Display only. OFF by default.
+  const [workStatus, setWorkStatus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,6 +33,7 @@ export default function MyWorkScreenSettingsPage() {
     setData(body);
     setEnabled(body.settings.enabled);
     setPilots(body.settings.pilotUserIds);
+    setWorkStatus(body.settings.workStatus === true);
   };
 
   useEffect(() => {
@@ -46,24 +50,31 @@ export default function MyWorkScreenSettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
-  const changed = data && (enabled !== data.settings.enabled || [...pilots].sort().join() !== [...data.settings.pilotUserIds].sort().join());
+  const changed = data && (
+    enabled !== data.settings.enabled ||
+    workStatus !== (data.settings.workStatus === true) ||
+    [...pilots].sort().join() !== [...data.settings.pilotUserIds].sort().join()
+  );
   const togglePilot = (id) => setPilots((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const save = async () => {
     const ok = await confirmAction({
       title: 'Save the My work screen setting?',
-      message: enabled
+      message: (enabled
         ? 'Every Developer, Designer and DevOps user will see the new My work screen on their dashboard.'
         : pilots.length
           ? `Only the ${pilots.length} pilot user${pilots.length === 1 ? '' : 's'} will see the new My work screen; everyone else keeps the previous dashboard.`
-          : 'Everyone keeps the previous dashboard.',
+          : 'Everyone keeps the previous dashboard.') +
+        (workStatus !== (data.settings.workStatus === true)
+          ? ` Work status will be turned ${workStatus ? 'On' : 'Off'} on My work and Team tasks.`
+          : ''),
       confirmLabel: 'Save',
     });
     if (!ok) return;
     setBusy(true);
     setError('');
     try {
-      apply(await apiFetch('/my-work-screen/settings', { method: 'PUT', body: JSON.stringify({ enabled, pilotUserIds: pilots }) }));
+      apply(await apiFetch('/my-work-screen/settings', { method: 'PUT', body: JSON.stringify({ enabled, pilotUserIds: pilots, workStatus }) }));
       showToast('My work screen setting saved', 'success');
     } catch (err) {
       setError(err.message);
@@ -111,6 +122,22 @@ export default function MyWorkScreenSettingsPage() {
                 {u.name} ({ROLE_LABEL[u.role] || u.role})
               </label>
             ))}
+          </fieldset>
+
+          <fieldset style={{ border: 0, padding: 0, margin: 'var(--space-4) 0 0' }} disabled={busy}>
+            <legend className={styles.cardTitle}>Work status (mywork_work_status)</legend>
+            <p className={styles.helpText}>
+              Adds a Work status line (Own task, Waiting on someone, Blocked, Reviewing) and a filter to the My work Working list
+              and to Team tasks. Display only - no change to lateness, due dates or performance figures.
+            </p>
+            <label className={styles.checkboxRow}>
+              <input type="radio" name="my-work-status" checked={!workStatus} onChange={() => setWorkStatus(false)} />
+              Off
+            </label>
+            <label className={styles.checkboxRow}>
+              <input type="radio" name="my-work-status" checked={workStatus} onChange={() => setWorkStatus(true)} />
+              On
+            </label>
           </fieldset>
 
           <div style={{ marginTop: 'var(--space-4)' }}>

@@ -35,7 +35,7 @@ describe('My work screen setting (e2e)', () => {
   it('is OFF by default for everyone, with or without a settings row', async () => {
     expect(await onFor(f.users.devA)).toBe(false);
     const body = (await get(f.users.admin, '/my-work-screen/settings').expect(200)).body;
-    expect(body.settings).toEqual({ enabled: false, pilotUserIds: [] });
+    expect(body.settings).toEqual({ enabled: false, pilotUserIds: [], workStatus: false });
     expect(body.users.map((u: any) => u.id).sort()).toEqual([f.users.devA.id, f.users.devNone.id].sort());
     // A row made by another setting gets the column default - still OFF.
     await ds.query(`INSERT INTO team_settings ("tenantId") VALUES ($1)`, [f.tenants.t1]);
@@ -68,7 +68,7 @@ describe('My work screen setting (e2e)', () => {
     const rows = await ds.query(`SELECT "userId", details FROM audit_logs WHERE action = $1 ORDER BY id`, [MY_WORK_SCREEN_AUDIT.UPDATED]);
     expect(rows).toHaveLength(3);
     const last = JSON.parse(rows[2].details);
-    expect(last).toEqual({ before: { enabled: true, pilotUserIds: [] }, after: { enabled: false, pilotUserIds: [] } });
+    expect(last).toEqual({ before: { enabled: true, pilotUserIds: [], workStatus: false }, after: { enabled: false, pilotUserIds: [], workStatus: false } });
     expect(rows[2].userId).toBe(f.users.admin.id);
   });
 });

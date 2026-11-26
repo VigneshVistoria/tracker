@@ -246,6 +246,15 @@ export class TasksController {
     return this.tasksService.myAssigneeActivity(currentUser, req.user.tenantId);
   }
 
+  // Developer home "My work": the Work status line of each of my tasks
+  // ("mywork_work_status" switch, see work-status.ts). Own tasks only;
+  // { on: false } while the switch is OFF.
+  @Get('mine/work-status')
+  async myWorkStatus(@Req() req: any) {
+    const currentUser = await this.usersService.findById(req.user.sub);
+    return this.tasksService.myWorkStatus(currentUser, req.user.tenantId);
+  }
+
   // Team Tasks - every team member's assigned tasks in one place.
   // Declared before ':id' for the same routing reason as 'backlog'/
   // 'qa-queue'/'peer-review-queue'/'mine' above.
@@ -268,6 +277,7 @@ export class TasksController {
     @Query('showHoldClosed') showHoldClosed: string | undefined,
     @Query('all') all: string | undefined,
     @Query('includeDependencies') includeDependencies: string | undefined,
+    @Query('workStatus') workStatus: string | undefined,
     @Req() req: any,
   ) {
     const currentUser = await this.usersService.findById(req.user.sub);
@@ -293,6 +303,7 @@ export class TasksController {
       showHoldClosed: showHoldClosed === 'true',
       all: all === 'true',
       includeDependencies: includeDependencies === 'true',
+      workStatus: workStatus || undefined,
     });
   }
 

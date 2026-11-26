@@ -14,6 +14,10 @@ import {
   buildTaskColumns, useSectionSort, TaskSectionsTable, TaskSectionsTiles, ViewToggle, isDependencyRow,
 } from './taskViews/TaskSections';
 import { formatDate } from '../lib/formatDate';
+import {
+  workStatusFilterOptions, readWorkStatusFilter, saveWorkStatusFilter, sinceText, setWorkStatusParam, withWorkStatusColumn,
+} from '../lib/workStatus';
+import ColHeader from './ColHeader';
 import { apiFetch } from '../lib/api';
 import { useToast } from '../lib/toast';
 import JunkReasonModal from './JunkReasonModal';
@@ -235,6 +239,22 @@ function FilterChip({ label, clearLabel, onClear }) {
 // for the selection. The selection is kept by id across pages, tabs and
 // filters until it's cleared or acted on, so tickets spread over several
 // views can be handled in one go.
+// Work status (2026-11-26, switch "mywork_work_status"): who each task
+// is waiting on. Worked out on the server (findTeam), display only.
+const WORK_STATUS_STORAGE_KEY = 'teamTasksWorkStatusFilter';
+const NARROW_QUERY = '(max-width: 640px)';
+
+function WorkStatusText({ status, className }) {
+  if (!status) return null;
+  const since = sinceText(status);
+  return (
+    <span className={className} title={since || undefined} style={status.kind === 'blocked' ? { color: 'var(--ds-color-error-dark)', fontWeight: 600 } : undefined}>
+      {status.label}
+      {since && <span className="sr-only"> ({since})</span>}
+    </span>
+  );
+}
+
 export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canMarkJunk = false, canExport = false }) {
   const { showToast } = useToast();
   const router = useRouter();
@@ -272,6 +292,32 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
   // "hidden by default, toggle to reveal" pair instead, since neither is
   // "completed" work - see HOLD_CLOSED_STATUSES in taskTableShared.js.
   const [showHoldClosed, setShowHoldClosed] = useState(false);
+  // Work status filter ('all' | 'own' | 'waiting' | 'blocked' |
+  // 'reviewing'), remembered per user in this browser. Shown only while
+  // the server says the switch is on.
+  const [wsFilter, setWsFilter] = useState('all');
+  const [wsOn, setWsOn] = useState(false);
+  const [wsCounts, setWsCounts] = useState(null);
+  const [narrow, setNarrow] = useState(false);
+  const wsUserId = () => {
+    try {
+      return JSON.parse(localStorage.getItem('user'))?.id ?? 'anon';
+    } catch {
+      return 'anon';
+    }
+  };
+  useEffect(() => {
+    setWsFilter(readWorkStatusFilter(WORK_STATUS_STORAGE_KEY, wsUserId()));
+    const mq = window.matchMedia(NARROW_QUERY);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  const chooseWsFilter = (key) => {
+    setWsFilter(key);
+    saveWorkStatusFilter(WORK_STATUS_STORAGE_KEY, wsUserId(), key);
+  };
   const [viewMode, setViewMode] = useState('table');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -363,7 +409,7 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
   const onDevFailedTab = statusFilter === devFailedTabValue;
   const taskOnlyFiltersActive =
     phaseFilter !== 'All' || dependencyFilter !== 'All' || defectFilter !== 'All' || typeFilter !== 'All' || Boolean(dueFrom) || Boolean(dueTo) ||
-    overdueFilter !== 'All' || passedActive;
+    overdueFilter !== 'All' || passedActive || (wsOn && wsFilter !== 'all');
   const includeDependencies = onDevFailedTab && !taskOnlyFiltersActive;
 
   useEffect(() => {
@@ -395,7 +441,8 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
     if (passedFrom) params.set('passedFrom', passedFrom);
     if (passedTo) params.set('passedTo', passedTo);
     if (showHoldClosed) params.set('showHoldClosed', 'true');
-    return params;
+    // Ignored by the server while the switch is OFF.
+    return setWorkStatusParam(params, wsFilter);
   };
 
   useEffect(() => {
@@ -420,6 +467,8 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
         setIncludedDependencyCount(res.includedDependencyCount || 0);
         setDependencyCountsByFiler(res.includedDependencyCountsByFiler || {});
         setSectionCounts(res.sectionCounts || { tasks: 0, defects: 0, dependencies: 0 });
+        setWsOn(res.workStatus?.on === true);
+        setWsCounts(res.workStatus?.counts || null);
         setError('');
       })
       .catch((err) => {
@@ -433,7 +482,7 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
     };
     // filterParams reads exactly the filter state listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialized, statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, page, pageSize, includeDependencies, refreshKey]);
+  }, [initialized, statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, wsFilter, page, pageSize, includeDependencies, refreshKey]);
 
   // Workload view's own fetch - same filters as above, minus page/pageSize
   // (all=true instead, see TasksService.findTeam()) since the weekly grid
@@ -462,7 +511,7 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialized, viewMode, statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed]);
+  }, [initialized, viewMode, statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, wsFilter]);
 
   // Any filter (or page size) change invalidates the current page -
   // jumping back to page 1 avoids landing on a now out-of-range page
@@ -470,7 +519,7 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
   useEffect(() => {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, pageSize]);
+  }, [statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, wsFilter, pageSize]);
 
   const handleViewModeChange = (mode) => {
     setViewMode(mode);
@@ -679,13 +728,33 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
     }
     return params.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, includeDependencies, sort]);
+  }, [statusFilter, phaseFilter, dependencyFilter, defectFilter, typeFilter, assigneeFilter, dueFrom, dueTo, overdueFilter, passedFrom, passedTo, showHoldClosed, wsFilter, includeDependencies, sort]);
 
   const baseColumns = useMemo(
-    () => buildTaskColumns({ assigneeLabel: showAssignee ? assigneeLabel : null, labelForEmail, expandedTaskIds, toggleExpanded }),
+    () => {
+      const cols = buildTaskColumns({ assigneeLabel: showAssignee ? assigneeLabel : null, labelForEmail, expandedTaskIds, toggleExpanded });
+      return withWorkStatusColumn(cols, { on: wsOn, narrow }, {
+        column: {
+          key: 'workStatus',
+          header: <ColHeader label="Work status" showLabel />,
+          width: 200,
+          render: (t) => (isDependencyRow(t) ? null : <WorkStatusText status={t.workStatus} />),
+        },
+        // Phones: a line under the title instead of its own column.
+        lineUnderTitle: (title) => ({
+          ...title,
+          render: (t, ctx) => (
+            <>
+              {title.render(t, ctx)}
+              {!isDependencyRow(t) && <WorkStatusText status={t.workStatus} className={styles.issueMeta} />}
+            </>
+          ),
+        }),
+      });
+    },
     // toggleExpanded only calls a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [expandedTaskIds, assigneeLabel, labelForEmail, showAssignee],
+    [expandedTaskIds, assigneeLabel, labelForEmail, showAssignee, wsOn, narrow],
   );
   const columns = canMarkJunk
     ? [
@@ -832,6 +901,17 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
               </select>
             </div>
 
+            {wsOn && wsCounts && (
+              <div className={styles.filterGroup}>
+                <label className={styles.filterLabel} htmlFor="teamWorkStatusFilter">Work status</label>
+                <select id="teamWorkStatusFilter" className={styles.filterSelect} value={wsFilter} onChange={(e) => chooseWsFilter(e.target.value)}>
+                  {workStatusFilterOptions(wsCounts).map((o) => (
+                    <option key={o.key} value={o.key}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Performance Tracking S4b - only typed tasks (tracked projects) match a type. */}
             <div className={styles.filterGroup}>
               <label className={styles.filterLabel} htmlFor="teamTypeFilter">Type</label>
@@ -942,7 +1022,7 @@ export default function TeamTaskWorkboard({ storageKey, fullScreen = false, canM
 
           {onDevFailedTab && viewMode !== 'workload' && taskOnlyFiltersActive && dependenciesToClearCount > 0 && (
             <p className={styles.issueMeta}>
-              {dependenciesToClearCount === 1 ? '1 dependency to clear is' : `${dependenciesToClearCount} dependencies to clear are`} hidden while Project Phase, Dependency, Defect, Type, Due date, Overdue or Passed testing filters are active.
+              {dependenciesToClearCount === 1 ? '1 dependency to clear is' : `${dependenciesToClearCount} dependencies to clear are`} hidden while Project Phase, Dependency, {wsOn ? 'Work status, ' : ''}Defect, Type, Due date, Overdue or Passed testing filters are active.
             </p>
           )}
 

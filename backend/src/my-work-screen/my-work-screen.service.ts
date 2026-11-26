@@ -30,8 +30,9 @@ export class MyWorkScreenService {
 
   // Any signed-in user: does my home show the new screen?
   async forMe(user: User, tenantId: number) {
-    const on = MY_WORK_SCREEN_USER_ROLES.includes(user.role) && myWorkScreenOnFor(await this.settings(tenantId), user.id);
-    return { on };
+    const settings = await this.settings(tenantId);
+    const on = MY_WORK_SCREEN_USER_ROLES.includes(user.role) && myWorkScreenOnFor(settings, user.id);
+    return { on, workStatus: on && settings.workStatus };
   }
 
   private assertEditor(user: User) {
@@ -55,8 +56,8 @@ export class MyWorkScreenService {
       const allowed = new Set((await this.candidates(tenantId)).map((u) => u.id));
       if (ids.some((id) => !allowed.has(id))) throw new BadRequestException('Pilot users must be Developers, Designers or DevOps in this team.');
     }
-    const next: MyWorkScreenSettings = { enabled: dto.enabled, pilotUserIds: ids };
     const before = await this.settings(tenantId);
+    const next: MyWorkScreenSettings = { enabled: dto.enabled, pilotUserIds: ids, workStatus: dto.workStatus ?? before.workStatus };
     const existing = await this.teamSettingsRepository.findOne({ where: { tenantId } });
     if (existing) {
       await this.teamSettingsRepository.update({ tenantId }, { myWorkScreen: next as any, updatedByUserId: user.id });

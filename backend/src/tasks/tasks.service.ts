@@ -45,6 +45,9 @@ import {
 } from './defect-triage';
 import { DefectTriage } from './defect-triage.entity';
 import { TeamSettings } from '../team-settings/team-settings.entity';
+import { TEAM_SETTINGS_DEFAULTS, dateInZone } from '../team-settings/time-zone';
+import { MY_WORK_SCREEN_USER_ROLES, myWorkScreenOnFor, resolveMyWorkScreen } from '../my-work-screen/my-work-screen';
+import { WorkStatus, WorkStatusKind, countWorkStatuses, parseWorkStatusFilter, workStatusFor } from './work-status';
 
 export interface ProjectTaskWithComputed extends ProjectTask {
   percentComplete: number | null;
@@ -112,6 +115,9 @@ export interface TeamTaskFilters {
   // (phase/dependency/defect/due) is active - tickets have none of those
   // fields to filter on.
   includeDependencies?: boolean;
+  // "mywork_work_status" switch (tasks/work-status.ts): 'own' | 'waiting'
+  // | 'blocked' | 'reviewing'. Ignored while the switch is OFF.
+  workStatus?: string;
 }
 
 export interface TeamTasksResult {
@@ -143,6 +149,10 @@ export interface TeamTasksResult {
   // "Defects (n)" and "Dependencies (n)" headers - `tasks` is ordered in
   // exactly that section order (see findTeam()).
   sectionCounts: { tasks: number; defects: number; dependencies: number };
+  // "mywork_work_status" switch: on, and the Work status filter counts
+  // over every task matching the other filters (before the Work status
+  // filter itself). Task rows then carry `workStatus`.
+  workStatus: { on: boolean; counts: Record<WorkStatusKind | 'all', number> | null };
 }
 
 // An open dependency ticket shown as a row/card in Team Tasks' own grid,
@@ -1355,6 +1365,16 @@ export class TasksService {
       filtered = filtered.filter((t) => !openDependencyIds.has(t.id));
     }
 
+    // Work status (display only - see ./work-status.ts): counts over the
+    // rows the other filters leave, then the Work status filter.
+    const workStatusOn = (await this.workStatusSettings(tenantId)).workStatus;
+    const workStatusById = workStatusOn ? await this.workStatusForTasks(filtered, tenantId, null, true) : new Map<number, WorkStatus>();
+    const workStatusCounts = workStatusOn ? countWorkStatuses(filtered.map((t) => workStatusById.get(t.id)!)) : null;
+    const workStatusFilter = workStatusOn ? parseWorkStatusFilter(filters.workStatus) : null;
+    if (workStatusFilter) {
+      filtered = filtered.filter((t) => workStatusById.get(t.id)!.kind === workStatusFilter);
+    }
+
     const dependencyRows = await this.findTeamDependencyRows(tenantId, filters.assigneeUserId);
     const includedDependencyRows = filters.includeDependencies ? dependencyRows : [];
     const includedDependencyCountsByFiler: Record<string, number> = {};
@@ -1402,6 +1422,7 @@ export class TasksService {
           ...t,
           hasOpenDependency: openDependencyIds.has(t.id),
           dependencyTickets: dependencyTicketsByTaskId.get(t.id) || [],
+          ...(workStatusOn ? { workStatus: workStatusById.get(t.id) } : {}),
         },
       ]),
     );
@@ -1444,7 +1465,110 @@ export class TasksService {
       includedDependencyCount: includedDependencyRows.length,
       includedDependencyCountsByFiler,
       sectionCounts: { tasks: plainTasks.length, defects: defectTasks.length, dependencies: orderedDependencyRows.length },
+      workStatus: { on: workStatusOn, counts: workStatusCounts },
     };
+  }
+
+  private async workStatusSettings(tenantId: number) {
+    const row = await this.teamSettingsRepository.findOne({ where: { tenantId } });
+    return { ...resolveMyWorkScreen(row?.myWorkScreen), timeZone: row?.timeZone || TEAM_SETTINGS_DEFAULTS.timeZone };
+  }
+
+  // My work (developer home): the Work status of each of my tasks, only
+  // while the "mywork_work_status" switch is ON and the new My work screen
+  // is on for me. Read only.
+  async myWorkStatus(currentUser: { id: number; role: any }, tenantId: number) {
+    const settings = await this.workStatusSettings(tenantId);
+    const on = settings.workStatus && MY_WORK_SCREEN_USER_ROLES.includes(currentUser.role) && myWorkScreenOnFor(settings, currentUser.id);
+    if (!on) return { on: false, items: [] };
+    const tasks = await this.tasksRepository.find({
+      where: { tenantId, assigneeUserId: currentUser.id, status: Not(In([JUNK_STATUS, 'Closed', 'Released - No Showstoppers'])) },
+      select: ['id', 'projectId', 'status', 'assigneeUserId'],
+    });
+    const byId = await this.workStatusForTasks(tasks, tenantId, currentUser.id, false);
+    return { on: true, items: tasks.map((t) => ({ taskId: t.id, ...byId.get(t.id)! })) };
+  }
+
+  // Work status per task (./work-status.ts), from existing data only:
+  // open blocker flags (projects with Performance Tracking on, like every
+  // other place flags show), open dependency tickets with their linked
+  // task, and - Team tasks only (withReview) - the pending peer review
+  // round of a task in Peer Review. Three or four queries, any list size.
+  async workStatusForTasks(
+    tasks: Array<Pick<ProjectTask, 'id' | 'status' | 'assigneeUserId'>>,
+    tenantId: number,
+    viewerUserId: number | null,
+    withReview: boolean,
+  ): Promise<Map<number, WorkStatus>> {
+    const result = new Map<number, WorkStatus>();
+    if (tasks.length === 0) return result;
+    const ids = tasks.map((t) => t.id);
+    const { timeZone } = await this.workStatusSettings(tenantId);
+    const day = (d: Date | string | null) => (d ? dateInZone(new Date(d), timeZone) : null);
+
+    const [flags, tickets] = await Promise.all([
+      this.tasksRepository.manager.query(
+        `SELECT f."taskId", f.reason, f."setAt" FROM task_flags f JOIN projects p ON p.id = f."projectId"
+          WHERE f."tenantId" = $1 AND f."taskId" = ANY($2) AND f.kind = 'blocker' AND f."clearedAt" IS NULL
+            AND p."performanceTrackingEnabled" = true`,
+        [tenantId, ids],
+      ) as Promise<Array<{ taskId: number; reason: string; setAt: Date }>>,
+      this.dependencyTicketsRepository.find({ where: { tenantId, parentTaskId: In(ids), status: 'open' } }),
+    ]);
+    const linked: Array<{ id: number; dependencyTicketId: number }> = tickets.length
+      ? await this.tasksRepository.find({
+          where: { tenantId, dependencyTicketId: In(tickets.map((t) => t.id)) },
+          select: ['id', 'dependencyTicketId'],
+        }) as any
+      : [];
+    const linkedByTicket = new Map(linked.map((t) => [t.dependencyTicketId, t.id]));
+
+    const reviewTasks = withReview ? tasks.filter((t) => PEER_REVIEW_PENDING_STATUSES.includes(t.status)) : [];
+    const rounds = reviewTasks.length
+      ? await this.qaReviewsRepository.find({ where: { tenantId, reviewType: 'peer', status: 'pending', taskId: In(reviewTasks.map((t) => t.id)) } })
+      : [];
+    const roundByTask = new Map(rounds.map((r) => [r.taskId, r]));
+
+    const userIds = [
+      ...new Set(
+        [...tickets.map((t) => t.ownerUserId), ...rounds.map((r) => r.reviewerUserId), ...reviewTasks.map((t) => t.assigneeUserId)].filter(
+          (id): id is number => id != null,
+        ),
+      ),
+    ];
+    const users = userIds.length ? await this.usersService.findByIds(userIds, tenantId) : [];
+    const nameById = new Map(users.map((u) => [u.id, u.fullName || u.email]));
+
+    const blockerByTask = new Map<number, { reason: string; setAt: Date }>();
+    for (const f of flags) blockerByTask.set(Number(f.taskId), f);
+    const ticketsByTask = new Map<number, typeof tickets>();
+    for (const t of tickets) ticketsByTask.set(t.parentTaskId, [...(ticketsByTask.get(t.parentTaskId) || []), t]);
+
+    for (const task of tasks) {
+      const blocker = blockerByTask.get(task.id);
+      const round = roundByTask.get(task.id);
+      result.set(
+        task.id,
+        workStatusFor({
+          viewerUserId,
+          blocker: blocker ? { reason: blocker.reason, setAt: day(blocker.setAt) } : null,
+          tickets: (ticketsByTask.get(task.id) || []).map((t) => ({
+            id: t.id,
+            ownerUserId: t.ownerUserId,
+            ownerName: t.ownerExternal ?? (t.ownerUserId != null ? nameById.get(t.ownerUserId) : null) ?? t.ownerEmail ?? null,
+            linkedTaskId: linkedByTicket.get(t.id) ?? null,
+            createdAt: day(t.createdAt),
+          })),
+          review: round
+            ? {
+                reviewerName: round.reviewerUserId != null ? nameById.get(round.reviewerUserId) ?? null : null,
+                assigneeName: task.assigneeUserId != null ? nameById.get(task.assigneeUserId) ?? null : null,
+              }
+            : null,
+        }),
+      );
+    }
+    return result;
   }
 
   // See TeamDependencyRow. Only open tickets - a resolved ticket drops

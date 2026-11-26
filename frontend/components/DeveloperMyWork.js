@@ -8,6 +8,11 @@ import { apiFetch } from '../lib/api';
 import { todayISO } from '../lib/developerTaskStats';
 import { buildMyWork, needsDueDateCommit, statusInfo, fixReason, formatDmy } from '../lib/developerWorkGroups';
 import { weeklyReportReminder } from '../lib/weeklyReportReminder';
+import {
+  workStatusFilterOptions, countByWorkStatus, filterByWorkStatus, readWorkStatusFilter, saveWorkStatusFilter, sinceText, dueLabel,
+} from '../lib/workStatus';
+
+const WORK_STATUS_STORAGE_KEY = 'myWorkWorkStatusFilter';
 
 // Developer home "My work" (NEW_UI only, 2026-11-17): one Working /
 // Submitted toggle over one list. Grouping, labels, sorting and counts
@@ -36,6 +41,14 @@ export default function DeveloperMyWork({ user }) {
   const [error, setError] = useState('');
   const [partial, setPartial] = useState([]);
   const [tab, setTab] = useState('working');
+  // "mywork_work_status" switch: the Working list's Work status filter,
+  // remembered per user in this browser.
+  const [wsFilter, setWsFilter] = useState('all');
+  useEffect(() => { setWsFilter(readWorkStatusFilter(WORK_STATUS_STORAGE_KEY, user.id)); }, [user.id]);
+  const chooseWsFilter = (key) => {
+    setWsFilter(key);
+    saveWorkStatusFilter(WORK_STATUS_STORAGE_KEY, user.id, key);
+  };
   const tabRefs = useRef({});
   const today = todayISO();
 
@@ -43,12 +56,19 @@ export default function DeveloperMyWork({ user }) {
     let cancelled = false;
     (async () => {
       try {
-        const [tasks, ownedTickets, inboundTickets] = await Promise.all([
+        const [tasks, ownedTickets, inboundTickets, workStatusRes] = await Promise.all([
           apiFetch('/tasks/mine'),
           apiFetch('/task-dependency-tickets/mine'),
           apiFetch('/task-dependency-tickets/created-by-me'),
+          // Work status (switch "mywork_work_status"): { on: false } while
+          // OFF. A failed call = the list as with the switch OFF.
+          Promise.allSettled([apiFetch('/tasks/mine/work-status')]).then(([r]) => r),
         ]);
         const missing = [];
+        if (workStatusRes.status !== 'fulfilled') missing.push('work status');
+        const workStatus = workStatusRes.status === 'fulfilled' && workStatusRes.value?.on
+          ? new Map(workStatusRes.value.items.map((i) => [i.taskId, i]))
+          : null;
 
         // Performance Tracking is per project: ask once per project that
         // has a date waiting for this person's confirmation.
@@ -101,6 +121,7 @@ export default function DeveloperMyWork({ user }) {
           trackingProjects,
           reasons,
           blockerFlags,
+          workStatus,
           activity: activityRes.status === 'fulfilled' ? new Map(activityRes.value.map((a) => [a.taskId, a])) : null,
         });
       } catch (err) {
@@ -111,7 +132,9 @@ export default function DeveloperMyWork({ user }) {
   }, [user.id]);
 
   const work = useMemo(() => (data ? buildMyWork({ ...data, userId: user.id, today }) : null), [data, user.id, today]);
-  const rows = work ? work[tab] : [];
+  const wsOn = Boolean(data?.workStatus);
+  const wsCounts = useMemo(() => (work && wsOn ? countByWorkStatus(work.working) : null), [work, wsOn]);
+  const rows = work ? (tab === 'working' && wsOn ? filterByWorkStatus(work.working, wsFilter) : work[tab]) : [];
 
   const onKeyDown = (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
@@ -168,14 +191,40 @@ export default function DeveloperMyWork({ user }) {
             )}
 
             <div id="my-work-panel" role="tabpanel" aria-labelledby={`my-work-tab-${tab}`} className={styles.panel}>
+              {tab === 'working' && wsCounts && (
+                <div className={styles.wsFilter} role="group" aria-label="Work status">
+                  <span className={styles.wsFilterLabel} aria-hidden="true">Work status</span>
+                  {workStatusFilterOptions(wsCounts).map((o) => (
+                    <button
+                      key={o.key}
+                      type="button"
+                      className={styles.wsFilterButton}
+                      aria-pressed={wsFilter === o.key}
+                      onClick={() => chooseWsFilter(o.key)}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {rows.length === 0 ? (
-                <p className={styles.empty}>{TABS.find((t) => t.key === tab).empty}</p>
+                <p className={styles.empty}>
+                  {tab === 'working' && wsOn && wsFilter !== 'all'
+                    ? 'Nothing with this work status.'
+                    : TABS.find((t) => t.key === tab).empty}
+                </p>
               ) : (
                 <ul className={styles.list}>
                   {rows.map((r) => (
                     <li key={r.key} className={styles.row}>
                       <div className={styles.main}>
                         <Link href={r.href} className={styles.title}>{r.title}</Link>
+                        {tab === 'working' && r.workStatus && (
+                          <p className={`${styles.workStatus} ${styles[`ws_${r.workStatus.kind}`] || ''}`} title={sinceText(r.workStatus) || undefined}>
+                            {r.workStatus.label}
+                            {sinceText(r.workStatus) && <span className="sr-only"> ({sinceText(r.workStatus)})</span>}
+                          </p>
+                        )}
                         <p className={styles.meta}>
                           <span>{r.ref}</span>
                           {work.multiProject && r.projectName && <span>{r.projectName}</span>}
@@ -191,7 +240,13 @@ export default function DeveloperMyWork({ user }) {
                         {r.blocked.map((b) => <p key={b} className={styles.blocked}>{b}</p>)}
                       </div>
                       <div className={styles.date}>
-                        {r.date ? (
+                        {wsOn ? (
+                          (() => {
+                            // Switch ON: "Due ..." wording (lib/workStatus.js dueLabel).
+                            const d = dueLabel(r, today);
+                            return <span className={d.tone === 'late' ? styles.dateLate : d.tone === 'none' ? styles.noDate : undefined}>{d.text}</span>;
+                          })()
+                        ) : r.date ? (
                           <>
                             <span className={r.late > 0 ? styles.dateLate : undefined}>{formatDmy(r.date)}</span>
                             {r.late > 0 && <span className={styles.lateText}>{r.late} {r.late === 1 ? 'day' : 'days'} late</span>}

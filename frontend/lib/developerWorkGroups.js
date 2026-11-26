@@ -129,6 +129,13 @@ export function reviewLabel(author) {
   return author ? `Review ${author}'s work` : 'Review needed';
 }
 
+// "mywork_work_status" switch (2026-11-26) - see lib/workStatus.js.
+export const OWN_TASK = { kind: 'own', label: 'Own task', since: null };
+
+export function reviewingStatus(author) {
+  return { kind: 'reviewing', label: author ? `Reviewing ${author}'s work` : 'Reviewing', since: null };
+}
+
 const requesterName = (t) => t.createdByName || t.createdByEmail || null;
 
 const isShowstopper = (task) => task.status === 'Released - With Showstoppers' || /showstopper/i.test(task.severity || '');
@@ -144,10 +151,18 @@ const isShowstopper = (task) => task.status === 'Released - With Showstoppers' |
 //   blockerFlags   Map taskId -> open blocker flag (GET /task-flags?taskId=)
 //   activity       Map taskId -> GET /tasks/mine/assignee-activity row
 //                  (Not started / In progress, and the Submitted sort date)
+//   workStatus     Map taskId -> GET /tasks/mine/work-status item, or null
+//                  while the "mywork_work_status" switch is OFF. ON: tasks
+//                  blocked by someone else stay in Working (user,
+//                  2026-11-26) and every Working row gets `workStatus`;
+//                  the old Blocked / "Do X first" lines give way to it.
+//                  Lateness is exactly as with the switch OFF.
 export function buildMyWork({
   tasks = [], ownedTickets = [], inboundTickets = [], peerReviews = [], handovers = [],
   trackingProjects = new Set(), reasons = new Map(), blockerFlags = new Map(), activity = null, userId, today,
+  workStatus = null,
 }) {
+  const on = workStatus != null;
   const working = [];
   const submitted = [];
   const passedSince = new Date(dayNumber(today) * DAY_MS - PASSED_VISIBLE_DAYS * DAY_MS);
@@ -214,7 +229,8 @@ export function buildMyWork({
     const others = blockers.filter((b) => !b.self).map((b) => b.text);
     const mine = blockers.filter((b) => b.self);
     // Blocked by someone else: out of my hands -> Submitted.
-    const movedOut = info.group === 'working' && others.length > 0;
+    const blockedByOthers = info.group === 'working' && others.length > 0;
+    const movedOut = !on && blockedByOthers;
     const group = movedOut ? 'submitted' : info.group;
     const row = {
       key: `task-${task.id}`,
@@ -229,14 +245,16 @@ export function buildMyWork({
       fix: Boolean(info.fix) && !movedOut,
       date,
       // Only work that is the developer's can be late (KPI rule).
-      late: group === 'working' ? daysLate(date, today) : 0,
+      // Switch ON keeps a blocked task in Working but never makes it late.
+      late: group === 'working' && !blockedByOthers ? daysLate(date, today) : 0,
       reason: info.fix ? reasons.get(task.id) || null : null,
-      blocked: movedOut ? others.slice(1) : others,
-      doFirst: group === 'working' ? mine.map((b) => b.text) : [],
+      blocked: on ? [] : movedOut ? others.slice(1) : others,
+      doFirst: group === 'working' && !on ? mine.map((b) => b.text) : [],
       after: group === 'working' ? mine.map((b) => b.after).filter(Boolean) : [],
       showstopper: isShowstopper(task),
       waiting: null,
       submittedAt: activity?.get(task.id)?.lastSubmittedAt || null,
+      workStatus: on ? workStatus.get(task.id) || OWN_TASK : null,
     };
     const waitingTickets = ticketsByLinkedTask.get(task.id) || [];
     if (waitingTickets.length) {
@@ -267,6 +285,7 @@ export function buildMyWork({
         after: [],
         blockedStatus: false,
         waiting: null,
+        workStatus: on ? OWN_TASK : null,
       });
     }
   }
@@ -288,6 +307,7 @@ export function buildMyWork({
       reason: null,
       blocked: [],
       showstopper: false,
+      workStatus: on ? OWN_TASK : null,
     });
   }
 
@@ -304,13 +324,16 @@ export function buildMyWork({
       ref: `#${t.id}`,
       projectId: t.projectId,
       projectName: t.projectName,
-      status: reviewLabel(t.assigneeFullName || t.assigneeEmail || null),
+      // Switch ON: the Work status line says "Reviewing <author>'s work",
+      // so the status tag doesn't repeat it.
+      status: on ? 'Peer review' : reviewLabel(t.assigneeFullName || t.assigneeEmail || null),
       fix: false,
       date: t.qaReviewDueDate || null,
       late: daysLate(t.qaReviewDueDate, today),
       reason: null,
       blocked: [],
       showstopper: false,
+      workStatus: on ? reviewingStatus(t.assigneeFullName || t.assigneeEmail || null) : null,
     });
   }
 
@@ -330,6 +353,7 @@ export function buildMyWork({
       reason: null,
       blocked: [],
       showstopper: false,
+      workStatus: on ? OWN_TASK : null,
     });
   }
 

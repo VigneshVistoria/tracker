@@ -13,12 +13,16 @@ export const PILOT_USERS_MAX = 50;
 export interface MyWorkScreenSettings {
   enabled: boolean;
   pilotUserIds: number[];
+  // "mywork_work_status" switch (2026-11-26): the Work status line and
+  // filter on My work and Team tasks (tasks/work-status.ts). OFF by
+  // default; kept in this same jsonb, so no migration.
+  workStatus: boolean;
 }
 
 export function resolveMyWorkScreen(stored: unknown): MyWorkScreenSettings {
   const s = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
   const ids = Array.isArray(s.pilotUserIds) ? s.pilotUserIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
-  return { enabled: s.enabled === true, pilotUserIds: [...new Set(ids)] };
+  return { enabled: s.enabled === true, pilotUserIds: [...new Set(ids)], workStatus: s.workStatus === true };
 }
 
 export function myWorkScreenOnFor(settings: MyWorkScreenSettings, userId: number): boolean {
