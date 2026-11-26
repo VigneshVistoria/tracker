@@ -107,8 +107,16 @@ describe('Work status (e2e)', () => {
     expect(body.on).toBe(true);
     const by = new Map(body.items.map((i: any) => [i.taskId, i]));
     expect(by.get(ids.own)).toEqual({ taskId: ids.own, kind: 'own', label: 'Own task', since: null });
-    expect(by.get(ids.waiting)).toEqual({ taskId: ids.waiting, kind: 'waiting', label: `Waiting on Name devNone (#${ids.linked}) +1 more`, since: '2026-11-20' });
-    expect((by.get(ids.self) as any).label).toMatch(/^Waiting on you \(Dependency #\d+\)$/);
+    const w: any = by.get(ids.waiting);
+    expect([w.kind, w.label, w.since]).toEqual(['waiting', `Waiting on Name devNone · #${ids.linked} +1 more`, '2026-11-20']);
+    // [CC-008] the task being waited for: no due date set on it here.
+    expect(w.detail).toEqual({
+      text: `#${ids.linked} Need API (dependency) · Development`,
+      due: { text: 'No due date', tone: 'none' },
+      since: 'waiting since 20-11-2026',
+    });
+    expect((by.get(ids.self) as any).label).toMatch(/^Waiting on you · Dependency #\d+$/);
+    expect((by.get(ids.self) as any).detail.text).toMatch(/^Dependency #\d+ Need API · Open$/);
     // 21:30 UTC on 19-11 is 20-11 in the team's time zone (EAT).
     expect(by.get(ids.blocked)).toEqual({ taskId: ids.blocked, kind: 'blocked', label: 'Blocked: Client has not sent the API keys', since: '2026-11-20' });
     // My work builds its own "Reviewing" rows; my task in peer review is mine.
@@ -148,4 +156,15 @@ describe('Work status (e2e)', () => {
     const after = (await get(f.users.pm, '/tasks/team?pageSize=200').expect(200)).body.statCounts;
     expect(after).toEqual(before);
   });
+
+  // [CC-008] Done in green, dated in EAT (22:00 UTC on 24-11 is 25-11).
+  it('waited-for task done: "Done DD-MM-YYYY" in the team time zone', async () => {
+    await put(f.users.pm, { enabled: true, pilotUserIds: [], workStatus: true }).expect(200);
+    await ds.query(`UPDATE project_tasks SET status = 'Pass', "dueDate" = '2026-11-01', "completedAt" = '2026-11-24T22:00:00Z' WHERE id = $1`, [ids.linked]);
+    const body = (await get(f.users.devA, '/tasks/mine/work-status').expect(200)).body;
+    const w = body.items.find((i: any) => i.taskId === ids.waiting);
+    expect(w.detail.text).toBe(`#${ids.linked} Need API (dependency) · Pass`);
+    expect(w.detail.due).toEqual({ text: 'Done 25-11-2026', tone: 'done' });
+  });
 });
+

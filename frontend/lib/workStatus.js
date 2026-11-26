@@ -86,3 +86,20 @@ export function withWorkStatusColumn(cols, { on, narrow }, { column, lineUnderTi
   else next.splice(at + 1, 0, column);
   return next;
 }
+
+// [CC-008] Waiting rows: second line about the task being waited for,
+// built on the server (backend/src/tasks/work-status.ts, `detail`):
+//   "#353 Build API · Development · Due 30-11-2026 (in 4 days) · waiting since 20-11-2026"
+// Only the due part is coloured: late = red, none = grey, done = green.
+export const DUE_TONE_COLOR = {
+  late: 'var(--ds-color-error-dark)',
+  none: 'var(--ds-text-secondary)',
+  done: 'var(--ds-color-success-dark)',
+  normal: undefined,
+};
+
+export function waitingDetailParts(status) {
+  const d = status?.kind === 'waiting' ? status.detail : null;
+  if (!d) return null;
+  return { text: d.text, due: d.due.text, tone: d.due.tone, color: DUE_TONE_COLOR[d.due.tone], since: d.since || null };
+}

@@ -26,7 +26,7 @@ import { TaskStatusConfigService } from '../task-status-config/task-status-confi
 import { AuditLogService, AuditActions } from '../audit/audit-log.service';
 import { sanitizeRichText } from '../common/sanitize-rich-text';
 import { addBusinessDays, toDateOnlyString } from '../common/business-days';
-import { isDeveloperOverdue } from './pm-review';
+import { effectiveDueDate, isDeveloperOverdue } from './pm-review';
 import { ACTIVITY_AUDIT_ACTIONS, AssigneeActivity, assigneeActivity } from './assignee-activity';
 import { COMMITMENT_AUDIT_ACTIONS } from '../performance-metrics/commitment-events';
 import { RETURNED_TO_QA_STATUS } from './return-to-qa';
@@ -1515,13 +1515,14 @@ export class TasksService {
       ) as Promise<Array<{ taskId: number; reason: string; setAt: Date }>>,
       this.dependencyTicketsRepository.find({ where: { tenantId, parentTaskId: In(ids), status: 'open' } }),
     ]);
-    const linked: Array<{ id: number; dependencyTicketId: number }> = tickets.length
+    const linked = tickets.length
       ? await this.tasksRepository.find({
           where: { tenantId, dependencyTicketId: In(tickets.map((t) => t.id)) },
-          select: ['id', 'dependencyTicketId'],
-        }) as any
+          select: ['id', 'dependencyTicketId', 'title', 'status', 'dueDate', 'pmWaitWorkingDays', 'completedAt'],
+        })
       : [];
-    const linkedByTicket = new Map(linked.map((t) => [t.dependencyTicketId, t.id]));
+    const linkedByTicket = new Map(linked.map((t) => [t.dependencyTicketId, t]));
+    const today = dateInZone(new Date(), timeZone);
 
     const reviewTasks = withReview ? tasks.filter((t) => PEER_REVIEW_PENDING_STATUSES.includes(t.status)) : [];
     const rounds = reviewTasks.length
@@ -1551,13 +1552,22 @@ export class TasksService {
         task.id,
         workStatusFor({
           viewerUserId,
+          today,
           blocker: blocker ? { reason: blocker.reason, setAt: day(blocker.setAt) } : null,
           tickets: (ticketsByTask.get(task.id) || []).map((t) => ({
             id: t.id,
             ownerUserId: t.ownerUserId,
             ownerName: t.ownerExternal ?? (t.ownerUserId != null ? nameById.get(t.ownerUserId) : null) ?? t.ownerEmail ?? null,
-            linkedTaskId: linkedByTicket.get(t.id) ?? null,
+            linkedTaskId: linkedByTicket.get(t.id)?.id ?? null,
             createdAt: day(t.createdAt),
+            title: t.title,
+            needByDate: t.needByDate ?? null,
+            linkedTask: (() => {
+              const l = linkedByTicket.get(t.id);
+              return l
+                ? { id: l.id, title: l.title, status: l.status, dueDate: effectiveDueDate(l), completedOn: day(l.completedAt) }
+                : null;
+            })(),
           })),
           review: round
             ? {

@@ -327,6 +327,28 @@
   font-weight: 600;
 }
 
+/* [CC-008] Waiting rows: the task being waited for. */
+.workDetail {
+  margin: 2px 0 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.due_late {
+  color: var(--ds-color-error-dark);
+  font-weight: 600;
+}
+
+.due_none {
+  color: var(--ds-text-secondary);
+}
+
+.due_done {
+  color: var(--ds-color-success-dark);
+  font-weight: 600;
+}
+
 @media (max-width: 640px) {
   .wsFilter {
     padding: var(--ds-space-3) var(--ds-space-4);

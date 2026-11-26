@@ -155,3 +155,29 @@ test('Due labels across Working and Submitted rows from buildMyWork (switch ON)'
   // Submitted: never "Overdue", even past its date.
   assert.deepEqual(label(sentLate), { text: 'Due 01-11-2026', tone: 'normal' });
 });
+
+// [CC-008] the task being waited for.
+import { waitingDetailParts, DUE_TONE_COLOR } from '../workStatus.js';
+
+test('waiting detail: text, coloured due part (red / grey / green), waiting since', () => {
+  const ws = (due) => ({
+    kind: 'waiting',
+    label: 'Waiting on Sara · #353',
+    since: '2026-11-20',
+    detail: { text: '#353 Build API · Development', due, since: 'waiting since 20-11-2026' },
+  });
+  assert.deepEqual(waitingDetailParts(ws({ text: 'Due 30-11-2026 (in 4 days)', tone: 'normal' })), {
+    text: '#353 Build API · Development', due: 'Due 30-11-2026 (in 4 days)', tone: 'normal', color: undefined, since: 'waiting since 20-11-2026',
+  });
+  assert.equal(waitingDetailParts(ws({ text: 'Overdue · due 20-11-2026 (6 days)', tone: 'late' })).color, 'var(--ds-color-error-dark)');
+  assert.equal(waitingDetailParts(ws({ text: 'No due date', tone: 'none' })).color, 'var(--ds-text-secondary)');
+  assert.equal(waitingDetailParts(ws({ text: 'Done 24-11-2026', tone: 'done' })).color, 'var(--ds-color-success-dark)');
+  assert.deepEqual(Object.keys(DUE_TONE_COLOR).sort(), ['done', 'late', 'none', 'normal']);
+});
+
+test('waiting detail: nothing for other kinds or without detail (switch OFF / older server)', () => {
+  assert.equal(waitingDetailParts(null), null);
+  assert.equal(waitingDetailParts({ kind: 'own', label: 'Own task' }), null);
+  assert.equal(waitingDetailParts({ kind: 'blocked', label: 'Blocked: x', detail: { text: 'x', due: { text: 'y', tone: 'late' } } }), null);
+  assert.equal(waitingDetailParts({ kind: 'waiting', label: 'Waiting on Sara · #353' }), null);
+});

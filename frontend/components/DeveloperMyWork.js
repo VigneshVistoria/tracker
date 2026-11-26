@@ -9,7 +9,7 @@ import { todayISO } from '../lib/developerTaskStats';
 import { buildMyWork, needsDueDateCommit, statusInfo, fixReason, formatDmy } from '../lib/developerWorkGroups';
 import { weeklyReportReminder } from '../lib/weeklyReportReminder';
 import {
-  workStatusFilterOptions, countByWorkStatus, filterByWorkStatus, readWorkStatusFilter, saveWorkStatusFilter, sinceText, dueLabel,
+  workStatusFilterOptions, waitingDetailParts, countByWorkStatus, filterByWorkStatus, readWorkStatusFilter, saveWorkStatusFilter, sinceText, dueLabel,
 } from '../lib/workStatus';
 
 const WORK_STATUS_STORAGE_KEY = 'myWorkWorkStatusFilter';
@@ -219,12 +219,24 @@ export default function DeveloperMyWork({ user }) {
                     <li key={r.key} className={styles.row}>
                       <div className={styles.main}>
                         <Link href={r.href} className={styles.title}>{r.title}</Link>
-                        {tab === 'working' && r.workStatus && (
-                          <p className={`${styles.workStatus} ${styles[`ws_${r.workStatus.kind}`] || ''}`} title={sinceText(r.workStatus) || undefined}>
-                            {r.workStatus.label}
-                            {sinceText(r.workStatus) && <span className="sr-only"> ({sinceText(r.workStatus)})</span>}
-                          </p>
-                        )}
+                        {tab === 'working' && r.workStatus && (() => {
+                          const detail = waitingDetailParts(r.workStatus);
+                          return (
+                            <>
+                              <p className={`${styles.workStatus} ${styles[`ws_${r.workStatus.kind}`] || ''}`} title={sinceText(r.workStatus) || undefined}>
+                                {r.workStatus.label}
+                                {!detail && sinceText(r.workStatus) && <span className="sr-only"> ({sinceText(r.workStatus)})</span>}
+                              </p>
+                              {/* [CC-008] the task being waited for */}
+                              {detail && (
+                                <p className={styles.workDetail}>
+                                  {detail.text} · <span className={styles[`due_${detail.tone}`] || undefined}>{detail.due}</span>
+                                  {detail.since && ` · ${detail.since}`}
+                                </p>
+                              )}
+                            </>
+                          );
+                        })()}
                         <p className={styles.meta}>
                           <span>{r.ref}</span>
                           {work.multiProject && r.projectName && <span>{r.projectName}</span>}

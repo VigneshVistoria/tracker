@@ -15,7 +15,7 @@ import {
 } from './taskViews/TaskSections';
 import { formatDate } from '../lib/formatDate';
 import {
-  workStatusFilterOptions, readWorkStatusFilter, saveWorkStatusFilter, sinceText, setWorkStatusParam, withWorkStatusColumn,
+  workStatusFilterOptions, waitingDetailParts, readWorkStatusFilter, saveWorkStatusFilter, sinceText, setWorkStatusParam, withWorkStatusColumn,
 } from '../lib/workStatus';
 import ColHeader from './ColHeader';
 import { apiFetch } from '../lib/api';
@@ -247,10 +247,20 @@ const NARROW_QUERY = '(max-width: 640px)';
 function WorkStatusText({ status, className }) {
   if (!status) return null;
   const since = sinceText(status);
+  // [CC-008] Waiting: a second line about the task being waited for.
+  const detail = waitingDetailParts(status);
   return (
-    <span className={className} title={since || undefined} style={status.kind === 'blocked' ? { color: 'var(--ds-color-error-dark)', fontWeight: 600 } : undefined}>
-      {status.label}
-      {since && <span className="sr-only"> ({since})</span>}
+    <span className={className} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span title={since || undefined} style={status.kind === 'blocked' ? { color: 'var(--ds-color-error-dark)', fontWeight: 600 } : undefined}>
+        {status.label}
+        {!detail && since && <span className="sr-only"> ({since})</span>}
+      </span>
+      {detail && (
+        <span style={{ fontSize: 'var(--ds-text-xs, 0.75rem)', color: 'var(--ds-text-secondary)' }}>
+          {detail.text} · <span style={detail.color ? { color: detail.color, fontWeight: detail.tone === 'normal' ? undefined : 600 } : undefined}>{detail.due}</span>
+          {detail.since && ` · ${detail.since}`}
+        </span>
+      )}
     </span>
   );
 }
