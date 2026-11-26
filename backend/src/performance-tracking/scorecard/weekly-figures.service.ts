@@ -178,7 +178,14 @@ export class WeeklyFiguresService {
       choices: { weeks, projects },
       groups: WEEKLY_GROUPS,
       // CC-013: the legend shows the plain one-sentence description too.
-      metricInfo: METRICS.map((m) => ({ ...infoOf(m), description: METRIC_TEXT[m]?.definition ?? null })),
+      metricInfo: METRICS.map((m) => ({
+        ...infoOf(m),
+        description: METRIC_TEXT[m]?.definition ?? null,
+        // CC-015: tag + "To get a value:" line.
+        automation: METRIC_TEXT[m]?.automation ?? null,
+        toGetValue: METRIC_TEXT[m]?.toGetValue ?? null,
+        notScored: !!METRIC_TEXT[m]?.notScored,
+      })),
       note: 'Raw values only - no 1-5 scores during the baseline (until 30-11-2026).',
     };
   }

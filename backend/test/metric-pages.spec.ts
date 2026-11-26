@@ -74,4 +74,15 @@ describe('Metric pages - per-metric bands (pure)', () => {
       expect([code, /\b(in force|submission|ratio|coverage window|n\/a)\b/i.test([t.definition, ...t.measured].join(' '))]).toEqual([code, false]);
     }
   });
+
+  // CC-015 (26-11-2026): tags + "To get a value:" (the user's tagging).
+  it('every page has a tag and a one-sentence "To get a value"', () => {
+    const person = PAGE_METRICS.filter((c) => METRIC_TEXT[c]!.automation === 'depends');
+    expect(person).toEqual(['D1', 'Q1', 'Q2', 'Q3', 'C4', 'O4', 'O5']);
+    expect(PAGE_METRICS.filter((c) => METRIC_TEXT[c]!.notScored)).toEqual(['O5', 'L1', 'L2']);
+    for (const code of PAGE_METRICS) {
+      const t = METRIC_TEXT[code]!.toGetValue;
+      expect([code, !!t && t.split(/\s+/).length <= 20 && t.endsWith('.')]).toEqual([code, true]);
+    }
+  });
 });

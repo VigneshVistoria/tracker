@@ -12,6 +12,7 @@ import { useToast } from '../../../lib/toast';
 import { formatDateTimeEAT } from '../../../lib/formatDate';
 import { cellText, dmy, evidenceGroups, visibleItems, weekLabel } from '../../../lib/weeklyFigures';
 import { bandRows, capturedText, parseBands } from '../../../lib/metricPage';
+import { metricTags } from '../../../lib/metricTags';
 
 const ROLE_TEXT = { developer: 'Developer', designer: 'Designer', devops: 'DevOps' };
 
@@ -116,6 +117,18 @@ export default function MetricPage() {
                   {data.metric} {data.info.label}
                 </h1>
                 <p className={styles.subtitle}>{data.text.definition}</p>
+                <p className={styles.subtitle}>
+                  {metricTags(data.text).map((t) => (
+                    <span key={t} className={styles.tag}>
+                      {t}
+                    </span>
+                  ))}
+                </p>
+                {data.text.toGetValue && (
+                  <p className={styles.subtitle}>
+                    <strong>To get a value:</strong> {data.text.toGetValue}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -128,10 +141,6 @@ export default function MetricPage() {
                   <li key={i}>{t}</li>
                 ))}
               </ul>
-              <p className={styles.panelNote}>
-                <strong>{data.text.automation === 'automated' ? 'Worked out automatically.' : 'Worked out automatically, but needs a person to act first.'}</strong>
-                {data.text.dependsOn ? ` Needs: ${data.text.dependsOn}` : ' Nobody needs to do anything extra.'}
-              </p>
             </section>
 
             <BandsPanel data={data} onSaved={(bands) => setData((d) => ({ ...d, bands }))} />
@@ -368,6 +377,7 @@ function Evidence({ data, pick, busy, exportExcel, person }) {
                   </h3>
                   <span className={styles.metricValue}>{cellText(p.cell, data.info.unit, min)}</span>
                 </div>
+                {p.cell.state === 'na' && data.text.toGetValue && <p className={styles.toGet}>To get a value: {data.text.toGetValue}</p>}
                 {groups.length > 0 ? (
                   <dl className={styles.evidence}>
                     {groups.map((g) => (

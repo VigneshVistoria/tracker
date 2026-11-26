@@ -303,6 +303,26 @@
   color: var(--ds-text-secondary);
 }
 
+/* CC-015: "Automatic" / "Needs a person" / "Not scored" tags and the
+   "To get a value:" line (legend, person view, metric page, under n/a). */
+.tag {
+  display: inline-block;
+  margin-left: var(--ds-space-1);
+  padding: 0 var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-primary);
+  white-space: nowrap;
+}
+
+.toGet {
+  display: block;
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+}
+
 .empty,
 .notice {
   margin: 0;

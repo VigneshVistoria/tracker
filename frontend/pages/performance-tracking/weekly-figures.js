@@ -6,6 +6,7 @@ import LoadingState from '../../components/ui/LoadingState';
 import Button from '../../components/ui/Button';
 import ScorecardViewSwitch from '../../components/ScorecardViewSwitch';
 import styles from '../../styles/weeklyFigures.module.css';
+import { metricTags } from '../../lib/metricTags';
 import { apiDownload, apiFetch } from '../../lib/api';
 import { redirectToSignIn } from '../../lib/session';
 import { useToast } from '../../lib/toast';
@@ -182,6 +183,7 @@ function WeekTable({ data, metricPages }) {
   const unitOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.unit]));
   const labelOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.label]));
   const descriptionOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m.description]));
+  const infoOf = Object.fromEntries(data.metricInfo.map((m) => [m.metric, m]));
   const metrics = data.groups.flatMap((g) => g.metrics);
   const firstOfGroup = new Set(data.groups.map((g) => g.metrics[0]));
   const minFor = (metric) => (metric === 'C6' ? data.c6MinSample : data.minSample);
@@ -198,7 +200,10 @@ function WeekTable({ data, metricPages }) {
   const cell = (c) => (
     <td key={c.metric} className={firstOfGroup.has(c.metric) ? styles.groupStart : undefined}>
       {c.state === 'na' || c.state === 'off' ? (
-        <span className={styles.na}>{c.state === 'off' ? 'not on' : 'n/a'}</span>
+        <span className={styles.na} title={c.state === 'na' && infoOf[c.metric]?.toGetValue ? `To get a value: ${infoOf[c.metric].toGetValue}` : undefined}>
+          {c.state === 'off' ? 'not on' : 'n/a'}
+          {c.state === 'na' && infoOf[c.metric]?.toGetValue && <span className="sr-only">. To get a value: {infoOf[c.metric].toGetValue}</span>}
+        </span>
       ) : (
         <>
           <span className={styles.value}>{valueText(c, unitOf[c.metric], { compact: true })}</span>
@@ -286,6 +291,12 @@ function WeekTable({ data, metricPages }) {
                   </>
                 )}
                 {descriptionOf[m] && <span className={styles.legendDescription}>: {descriptionOf[m]}</span>}
+                {metricTags(infoOf[m]).map((t) => (
+                  <span key={t} className={styles.tag}>
+                    {t}
+                  </span>
+                ))}
+                {infoOf[m]?.toGetValue && <span className={styles.toGet}>To get a value: {infoOf[m].toGetValue}</span>}
               </li>
             ))}
           </ul>
@@ -319,6 +330,7 @@ function EvidenceList({ items, label }) {
 function PersonView({ person, backHref }) {
   const unitOf = Object.fromEntries(person.metricInfo.map((m) => [m.metric, m.unit]));
   const labelOf = Object.fromEntries(person.metricInfo.map((m) => [m.metric, m.label]));
+  const toGetOf = Object.fromEntries(person.metricInfo.map((m) => [m.metric, m.toGetValue]));
   const byMetric = Object.fromEntries(person.metrics.map((m) => [m.metric, m]));
   const minFor = (metric) => (metric === 'C6' ? person.c6MinSample ?? 4 : person.minSample);
   const groups = person.groups;
@@ -352,6 +364,7 @@ function PersonView({ person, backHref }) {
                     </h4>
                     <span className={styles.metricValue}>{m ? cellText(m, unitOf[metric], minFor(metric)) : 'n/a'}</span>
                   </div>
+                  {(!m || m.state === 'na') && toGetOf[metric] && <p className={styles.toGet}>To get a value: {toGetOf[metric]}</p>}
                   {ev.length > 0 ? (
                     <dl className={styles.evidence}>
                       {ev.map((grp) => (

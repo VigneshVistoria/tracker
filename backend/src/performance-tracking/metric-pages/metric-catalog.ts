@@ -87,6 +87,12 @@ export interface MetricText {
   measured: string[];
   automation: 'automated' | 'depends';
   dependsOn: string | null;
+  // CC-015 (26-11-2026): who acts and what to do for a value to appear -
+  // shown on the page, in the Weekly figures legend and under "n/a".
+  // automation: the user's tagging - 'depends' = "Needs a person" (D1, Q1,
+  // Q2, Q3, C4, O4, O5), the rest "Automatic".
+  toGetValue: string;
+  notScored?: boolean;
   sources: string[];
   missing: string[];
 }
@@ -109,6 +115,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: QA_DEP,
     sources: ['qaVerdicts', 'qaPasses', 'qaPending', 'passByStatus'],
+    toGetValue: 'QA records Pass or Fail on every task you send to QA.',
     missing: [],
   },
   D2: {
@@ -122,6 +129,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'automated',
     dependsOn: 'You setting (or confirming) the due date on the task.',
     sources: ['assignments', 'dueDateEvents'],
+    toGetValue: 'You set or confirm a due date on each task assigned to you.',
     missing: [],
   },
   D3: {
@@ -131,9 +139,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Warned: you raised a Risk flag yourself at least 2 working days before the due date the task had then.',
       'Example: 4 of your tasks slipped; you warned early on 1 = 25%.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'You raising a Risk flag on the task; also QA passes (D1).',
     sources: ['riskFlags', 'qaPasses'],
+    toGetValue: 'It appears once a task of yours slips; you warn by raising a Risk flag early.',
     missing: [],
   },
   D4: {
@@ -147,6 +156,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'automated',
     dependsOn: null,
     sources: ['dueDateEvents'],
+    toGetValue: 'Nothing extra: due date changes are counted as they happen.',
     missing: [],
   },
   Q1: {
@@ -159,6 +169,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: QA_DEP,
     sources: ['qaVerdicts', 'qaPending', 'passByStatus'],
+    toGetValue: 'QA records a verdict (Pass, Test failed or Not ready) on every task you send to QA.',
     missing: [],
   },
   Q2: {
@@ -171,6 +182,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: QA_DEP,
     sources: ['qaVerdicts', 'qaPending', 'passByStatus'],
+    toGetValue: 'QA records Pass or Test failed on every task you send to QA.',
     missing: [],
   },
   Q3: {
@@ -183,6 +195,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: 'A PM or Admin using "Reopen after Pass"; QA passes.',
     sources: ['reopens', 'qaPasses'],
+    toGetValue: 'QA records Pass on your tasks; a PM or Admin uses Reopen after Pass if one comes back.',
     missing: [],
   },
   C1: {
@@ -193,9 +206,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Not answered yet: left out until 4 working hours pass, then it counts as late.',
       'Example: 5 requests; you answered 4 within 4 working hours = 80%.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'Someone using "Ask" on a task, or raising a dependency ticket.',
     sources: ['markedRequests', 'dependencyTickets'],
+    toGetValue: 'Others use Ask on a task or raise a dependency ticket for you; you reply in the tracker.',
     missing: ['Questions asked in Teams chat, calls or email are not seen.'],
   },
   C2: {
@@ -206,9 +220,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Does not count: your own tasks, and Blocker flags marked external.',
       'Example: 2 tasks each waited 3 days on your ticket = 6. Lower is better.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'Blocker flags that name an owner; dependency tickets with a due date.',
     sources: ['blockerFlagsWithOwner', 'dependencyTicketsOverdue'],
+    toGetValue: 'People name you as owner on a Blocker flag, or your dependency tickets go past their due date.',
     missing: [],
   },
   C3: {
@@ -218,9 +233,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Does not count: a deadline that falls on your leave, holiday or day off, and the weeks of 02-11-2026 and 09-11-2026.',
       'Example: 4 weeks; you were on time in 3 = 75%.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'You sending "My weekly report".',
     sources: ['weeklyReports'],
+    toGetValue: 'You submit My weekly report before the Thursday 15:30 EAT deadline.',
     missing: [],
   },
   C4: {
@@ -233,6 +249,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: 'Using the Handover form, and the next owner accepting or rejecting it.',
     sources: ['handoversDecided'],
+    toGetValue: 'You use the Handover form, and the next owner accepts or rejects it.',
     missing: [],
   },
   C5: {
@@ -245,6 +262,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'automated',
     dependsOn: null,
     sources: ['statusEvents', 'progressNotes'],
+    toGetValue: 'It appears when you hold tasks in Development, Failed or PM Feedback.',
     missing: [],
   },
   C6: {
@@ -257,6 +275,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'automated',
     dependsOn: 'A PM excusing an absence, with a reason (manual).',
     sources: ['meetingsImported', 'attendanceRows', 'excused'],
+    toGetValue: 'A PM switches C6 on for the project; Teams attendance is then read each night.',
     missing: [],
   },
   O1: {
@@ -266,9 +285,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'A Blocker flag you raise with no dependency ticket counts as 0 days.',
       'The figure is the middle value (median). Example: waits of 0, 1 and 4 days = 1. Lower is better.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'Dependency tickets with a due date; you raising Blocker flags.',
     sources: ['dependencyTicketsOverdue', 'blockerFlags'],
+    toGetValue: 'It appears when a dependency on your task goes overdue, or you raise a Blocker flag.',
     missing: [],
   },
   O2: {
@@ -278,9 +298,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Age = working days from raised to cleared; if still open, up to the end of the week (or now, if the week is not over).',
       'Example: two flags, open 1 and 3 days = 2. Lower is better.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'Blocker flags being raised and cleared.',
     sources: ['blockerFlags'],
+    toGetValue: 'It appears when a Blocker flag is raised on one of your tasks.',
     missing: [],
   },
   O3: {
@@ -290,9 +311,10 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Divided by the tasks assigned to you now with a due date this week, then times 10.',
       'Example: 2 chases and 5 tasks due = 2 ÷ 5 × 10 = 4. Lower is better.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'Someone pressing "Chase" on the task.',
     sources: ['chases'],
+    toGetValue: 'It appears when you have tasks due this week; others press Chase to follow up.',
     missing: ['Follow-ups in Teams chat or calls are not seen.'],
   },
   O4: {
@@ -305,6 +327,7 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: 'QA decisions, and QA picking an escalation reason.',
     sources: ['qaVerdicts', 'escalations'],
+    toGetValue: 'QA records decisions on your tasks and picks a reason when escalating to the PM.',
     missing: [],
   },
   O5: {
@@ -317,6 +340,8 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
     automation: 'depends',
     dependsOn: 'You logging an Improvement; a PM deciding on it.',
     sources: ['improvementsDecided'],
+    toGetValue: 'You log Improvement tasks, and a PM accepts or turns them down.',
+    notScored: true,
     missing: [],
   },
   L1: {
@@ -326,9 +351,11 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Shown only, never scored (the field is optional since 12-11-2026).',
       'Example: you sent 4 Feature tasks; 3 have a Requirement ID = 75%.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'The task set as a Feature, and the Requirement ID filled in.',
     sources: ['typedTasks', 'featureTasks', 'featureWithRequirement'],
+    toGetValue: 'You set the task type to Feature and fill in the Requirement ID.',
+    notScored: true,
     missing: ['Tasks with no type set are not seen.'],
   },
   L2: {
@@ -338,9 +365,11 @@ export const METRIC_TEXT: Partial<Record<PageMetric, MetricText>> = {
       'Shown only, never scored (the field is optional since 12-11-2026).',
       'Example: you sent 5 such tasks; 4 explain the client impact = 80%.',
     ],
-    automation: 'depends',
+    automation: 'automated',
     dependsOn: 'The task set as a Feature or Improvement, and Client impact filled in.',
     sources: ['typedTasks', 'featureImprovementWithImpact'],
+    toGetValue: 'You set the task type to Feature or Improvement and fill in Client impact.',
+    notScored: true,
     missing: ['Tasks with no type set are not seen.'],
   },
 };
