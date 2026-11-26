@@ -26,6 +26,13 @@
 .lg { max-width: 800px; }
 /* Screenshot markup (components/ScreenshotMarkup.js) needs the room. */
 .xl { max-width: min(1200px, 95vw); }
+/* CC-014: side panel (Scorecard score details) - right edge, full height. */
+.side {
+  max-width: min(560px, 100%);
+  margin-left: auto;
+  align-self: stretch;
+  max-height: none;
+}
 
 .header {
   display: flex;

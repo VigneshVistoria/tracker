@@ -23,7 +23,7 @@ const ROLE_TEXT = { developer: 'Developer', designer: 'Designer', devops: 'DevOp
 export default function MetricPage() {
   const router = useRouter();
   const { showToast } = useToast();
-  const { code, week, projectId } = router.query;
+  const { code, week, projectId, person } = router.query;
   const [access, setAccess] = useState(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -163,7 +163,7 @@ export default function MetricPage() {
               )}
             </section>
 
-            {data.evidence && <Evidence data={data} pick={pick} busy={busy} exportExcel={exportExcel} />}
+            {data.evidence && <Evidence data={data} pick={pick} busy={busy} exportExcel={exportExcel} person={person ? Number(person) : null} />}
           </>
         )}
       </div>
@@ -304,8 +304,10 @@ function EvidenceList({ items, label }) {
   );
 }
 
-function Evidence({ data, pick, busy, exportExcel }) {
+function Evidence({ data, pick, busy, exportExcel, person }) {
   const ev = data.evidence;
+  // CC-014: ?person= (from the Scorecard panel) shows that person only.
+  const people = person ? ev.people.filter((p) => p.userId === person) : ev.people;
   const min = data.metric === 'C6' ? ev.c6MinSample ?? 4 : ev.minSample;
   return (
     <section className={styles.panel} aria-labelledby="mp-evidence">
@@ -342,13 +344,21 @@ function Evidence({ data, pick, busy, exportExcel }) {
           </div>
         )}
       </div>
+      {person && ev.project && (
+        <p className={styles.panelNote}>
+          Showing one person only.{' '}
+          <button type="button" className={styles.showAll} onClick={() => pick({ person: '' })}>
+            Show everyone
+          </button>
+        </p>
+      )}
       {!ev.project ? (
         <p className={styles.notice}>You are not a member of any project with Performance Tracking switched on.</p>
-      ) : ev.people.length === 0 ? (
-        <p className={styles.empty}>No figures for this week.</p>
+      ) : people.length === 0 ? (
+        <p className={styles.empty}>{person ? 'No figures for this person in this week and project. Try another week or project.' : 'No figures for this week.'}</p>
       ) : (
         <ul className={styles.metricList}>
-          {ev.people.map((p) => {
+          {people.map((p) => {
             const groups = evidenceGroups(data.metric, p.details, ev.taskTitles);
             return (
               <li key={p.userId} className={styles.metric}>

@@ -13,6 +13,8 @@ import { PerformanceMetricSnapshot } from '../metrics/performance-metric-snapsho
 import { METRIC_INFO, TRACKING_METRICS } from '../metrics/tracking-metrics';
 import { PerformanceScoreOverride } from './performance-score-override.entity';
 import { ActiveOverride, COMPETENCIES, PersonScorecard, SnapshotRowLike, UNSCORED_METRICS, scorePerson, asPreviewRows } from './scoring';
+import { evidenceWeekFor, scoreExplain } from './score-explain';
+import { METRIC_PAGES_ROLE_CHOICES } from '../metric-pages/metric-catalog';
 import { CreateScoreOverrideDto, RemoveScoreOverrideDto } from '../dto/scorecard.dto';
 import { MeetingAttendanceService } from '../../meeting-attendance/meeting-attendance.service';
 import { C6_INFO, applyC6 } from '../../meeting-attendance/meeting-attendance';
@@ -200,10 +202,28 @@ export class ScorecardService {
         ...(c6On ? [{ ...C6_INFO, scored: c6.meetingCountInScores }] : []),
       ],
       c6: c6On ? { minSample: c6.meetingMinSample, countInScores: c6.meetingCountInScores, projectIds: c6.meetingAttendanceProjectIds } : null,
+      // CC-014: what the score side panel explains (display only).
+      windowDays: metricSettings.windowDays,
+      evidenceWeek: date ? evidenceWeekFor(date) : null,
+      explain: scoreExplain([...TRACKING_METRICS, ...(c6On ? ['C6'] : [])], {
+        minSample: metricSettings.minSample,
+        releaseMinSample: thresholds.releaseMinSample,
+        securityMinSample: thresholds.securityMinSample,
+        clientMinSample: thresholds.clientMinSample,
+        c6MinSample: c6On ? c6.meetingMinSample : null,
+        metricBands,
+      }),
       cards,
       rows,
       names,
     };
+  }
+
+  // CC-014: may the viewer open the metric pages (switch metric_pages)?
+  private async canOpenMetricPages(viewer: Viewer): Promise<boolean> {
+    if (!METRIC_PAGES_ROLE_CHOICES.includes(viewer.role)) return false;
+    const [row] = await this.dataSource.query(`SELECT "metricPagesRoles" AS roles FROM performance_tracking_settings WHERE "tenantId" = $1`, [viewer.tenantId]);
+    return ((row?.roles ?? []) as UserRole[]).includes(viewer.role);
   }
 
   // --- CC-012 preview ---
@@ -282,6 +302,7 @@ export class ScorecardService {
       ...rest,
       preview: preview ? { label: SCORE_PREVIEW_LABEL } : null,
       canPreview: await this.canPreview(viewer),
+      canOpenMetricPages: await this.canOpenMetricPages(viewer),
       seesEveryone: this.seesAll(viewer),
       canExport: SCORECARD_EXPORT_ROLES.includes(viewer.role),
       canOverride: !preview && built.overrideUserIds.includes(viewer.id),
@@ -312,6 +333,10 @@ export class ScorecardService {
       bands: built.bands,
       metricInfo: built.metricInfo,
       competencies: built.competencies,
+      windowDays: built.windowDays,
+      evidenceWeek: built.evidenceWeek,
+      explain: built.explain,
+      canOpenMetricPages: await this.canOpenMetricPages(viewer),
       preview: preview ? { label: SCORE_PREVIEW_LABEL } : null,
       canPreview: await this.canPreview(viewer),
       canOverride: !preview && built.overrideUserIds.includes(viewer.id) && viewer.id !== userId,

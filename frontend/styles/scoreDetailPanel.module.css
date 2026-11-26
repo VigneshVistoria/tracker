@@ -1,0 +1,94 @@
+/* CC-014: Scorecard score side panel. */
+.preview {
+  margin: 0 0 var(--ds-space-3);
+  font-weight: var(--ds-weight-semibold);
+  color: var(--ds-color-warning-dark, var(--ds-text-primary));
+}
+
+.period,
+.description,
+.reason,
+.skipped {
+  color: var(--ds-text-secondary);
+}
+
+.period {
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-text-sm);
+}
+
+.summary {
+  margin: 0 0 var(--ds-space-3);
+}
+
+.line,
+.reason,
+.description {
+  margin: var(--ds-space-1) 0 0;
+}
+
+.compList,
+.metricList {
+  margin: var(--ds-space-2) 0 var(--ds-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.compList li {
+  padding: var(--ds-space-1) 0;
+}
+
+.metric {
+  padding: var(--ds-space-3) 0;
+  border-top: 1px solid var(--ds-border);
+}
+
+.metricHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  align-items: baseline;
+}
+
+.metricName {
+  color: var(--ds-text-primary);
+}
+
+.metricValue {
+  font-weight: var(--ds-weight-semibold);
+  white-space: nowrap;
+}
+
+.evidenceLink {
+  display: inline-block;
+  margin-top: var(--ds-space-2);
+}
+
+.evidenceLink:focus-visible {
+  outline: 2px solid var(--ds-border-focus);
+  outline-offset: 2px;
+}
+
+/* A table score that opens the panel: looks like text, acts as a button. */
+.cellButton {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ds-text-link, var(--ds-color-primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cellButton:focus-visible {
+  outline: 2px solid var(--ds-border-focus);
+  outline-offset: 2px;
+}
+
+.basedOn {
+  display: block;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-secondary);
+}

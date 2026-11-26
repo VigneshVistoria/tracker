@@ -8,11 +8,14 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import ReasonHint from '../../components/ReasonHint';
 import ScorecardViewSwitch from '../../components/ScorecardViewSwitch';
+import ScoreDetailPanel from '../../components/ScoreDetailPanel';
+import panel from '../../styles/scoreDetailPanel.module.css';
 import styles from '../../styles/issues.module.css';
 import { apiDownload, apiFetch } from '../../lib/api';
 import { redirectToSignIn } from '../../lib/session';
 import { useToast } from '../../lib/toast';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
+import { basedOnText } from '../../lib/scoreExplain';
 
 // Mirrors backend/src/performance-tracking/scorecard/scorecard.service.ts.
 const REASON_MIN = 10;
@@ -23,7 +26,7 @@ function valueText(m) {
   if (m.value === null || m.value === undefined) return '-';
   if (m.unit === 'percent') return `${m.value}%`;
   if (m.unit === 'days') return `${m.value} working days`;
-  if (m.unit === 'rate') return `${m.value} per 10 ${m.metric === 'Q4' ? 'tasks released' : m.metric === 'O4' ? 'QA rounds' : 'tasks due'}`;
+  if (m.unit === 'rate') return `${m.value} per 10 ${m.metric === 'Q4' ? 'tasks released' : m.metric === 'O4' ? 'QA checks' : 'tasks due'}`;
   if (m.unit === 'score') return `${m.value} of 5`;
   return String(m.value);
 }
@@ -41,6 +44,15 @@ function ScoreCell({ m }) {
         </>
       )}
     </span>
+  );
+}
+
+// CC-014: a score that opens the side panel (button for keyboard users).
+function ScoreButton({ label, onClick, children }) {
+  return (
+    <button type="button" className={panel.cellButton} onClick={onClick} aria-label={label}>
+      {children}
+    </button>
   );
 }
 
@@ -62,6 +74,9 @@ export default function ScorecardPage() {
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState(null);
+  // CC-014: { card, kind: 'competency' | 'overall', key?, info }.
+  const [panelTarget, setPanelTarget] = useState(null);
+  const closePanel = useCallback(() => setPanelTarget(null), []);
   const selected = router.query.user ? Number(router.query.user) : null;
   // CC-012: "Preview scores (PM only)" - ?preview=1, kept across the views.
   const preview = router.query.preview === '1';
@@ -227,9 +242,21 @@ export default function ScorecardPage() {
                         {c.name}
                       </Link>
                     </td>
-                    <td>{overallText(c)}</td>
+                    <td>
+                      <ScoreButton label={`${c.name}: Overall ${overallText(c)} - show how it was worked out`} onClick={() => setPanelTarget({ card: c, kind: 'overall', info: list })}>
+                        {overallText(c)}
+                      </ScoreButton>
+                      {c.state !== 'baseline' && <span className={panel.basedOn}>{basedOnText(c)}</span>}
+                    </td>
                     {c.competencies.map((x) => (
-                      <td key={x.key}>{c.state === 'baseline' ? '-' : x.score === null ? 'Not enough data' : x.score}</td>
+                      <td key={x.key}>
+                        <ScoreButton
+                          label={`${c.name}: ${x.label} ${c.state === 'baseline' ? 'Baseline' : x.score === null ? 'Not enough data' : x.score} - show the measures`}
+                          onClick={() => setPanelTarget({ card: c, kind: 'competency', key: x.key, info: list })}
+                        >
+                          {c.state === 'baseline' ? '-' : x.score === null ? 'Not enough data' : x.score}
+                        </ScoreButton>
+                      </td>
                     ))}
                   </tr>
                 ))}
@@ -241,8 +268,10 @@ export default function ScorecardPage() {
 
       {selected && !person && !error && <LoadingState />}
       {selected && person && (
-        <PersonCard person={person} showBack={list?.seesEveryone} preview={preview} onOverride={(m) => setDialog({ type: 'set', metric: m })} onRemove={(m) => setDialog({ type: 'remove', metric: m })} />
+        <PersonCard person={person} showBack={list?.seesEveryone} preview={preview} onExplain={setPanelTarget} onOverride={(m) => setDialog({ type: 'set', metric: m })} onRemove={(m) => setDialog({ type: 'remove', metric: m })} />
       )}
+
+      {panelTarget && <ScoreDetailPanel target={panelTarget} info={panelTarget.info} preview={preview} onClose={closePanel} />}
 
       {dialog && person && (
         <OverrideDialog dialog={dialog} person={person} onClose={() => setDialog(null)} onDone={afterOverride} />
@@ -251,7 +280,7 @@ export default function ScorecardPage() {
   );
 }
 
-function PersonCard({ person, showBack, preview, onOverride, onRemove }) {
+function PersonCard({ person, showBack, preview, onExplain, onOverride, onRemove }) {
   const card = person.card;
   const detailsFor = (metric) => person.details.filter((d) => d.metric === metric);
   const projectName = (id) => person.projects.find((p) => p.id === id)?.name || `Project #${id}`;
@@ -279,13 +308,23 @@ function PersonCard({ person, showBack, preview, onOverride, onRemove }) {
         ) : (
           <>
             <p style={{ margin: 0 }}>
-              Overall: <strong>{overallText(card)}</strong>
+              Overall:{' '}
+              <ScoreButton label={`Overall ${overallText(card)} - show how it was worked out`} onClick={() => onExplain({ card: { ...card, name: person.user.name }, kind: 'overall', info: person })}>
+                <strong>{overallText(card)}</strong>
+              </ScoreButton>
+              {card.state !== 'baseline' && <span className={panel.basedOn}>{basedOnText(card)}</span>}
             </p>
             {card.state !== 'baseline' && (
               <ul style={{ margin: 'var(--ds-space-2) 0 0', paddingLeft: 'var(--ds-space-5)' }}>
                 {card.competencies.map((c) => (
                   <li key={c.key}>
-                    {c.label}: {c.score === null ? 'Not enough data' : `${c.score} / 5`}
+                    {c.label}:{' '}
+                    <ScoreButton
+                      label={`${c.label} ${c.score === null ? 'Not enough data' : `${c.score} / 5`} - show the measures`}
+                      onClick={() => onExplain({ card: { ...card, name: person.user.name }, kind: 'competency', key: c.key, info: person })}
+                    >
+                      {c.score === null ? 'Not enough data' : `${c.score} / 5`}
+                    </ScoreButton>
                   </li>
                 ))}
               </ul>
