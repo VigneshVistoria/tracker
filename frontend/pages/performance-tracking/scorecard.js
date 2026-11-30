@@ -150,7 +150,7 @@ export default function ScorecardPage() {
 
   return (
     <AppShell>
-      {/* Weekly figures: Programme Manager only (2026-11-24). */}
+      {/* Weekly figures: Programme Manager and Executive only (2026-11-24, Executive 2026-11-30). */}
       <ScorecardViewSwitch role={role} current="scorecard" />
       <div className={styles.pageHeader}>
         <div>

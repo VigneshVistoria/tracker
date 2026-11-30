@@ -10,13 +10,14 @@ import { mondayOf } from '../src/weekly-status/weekly-status';
 import { TrackingMetricsService } from '../src/performance-tracking/metrics/tracking-metrics.service';
 import { WEEKLY_FIGURES_AUDIT } from '../src/performance-tracking/scorecard/weekly-figures.service';
 
-// Weekly figures (2026-11-24, the user's decisions): Programme Manager ONLY
-// (403 for Admin, Executive, Developer, Designer, DevOps, QA); own tracked
+// Weekly figures (2026-11-24, the user's decisions): Programme Manager and
+// (2026-11-30) Executive ONLY (403 for Admin, Developer, Designer, DevOps,
+// QA); own tracked
 // projects only; completed Monday-Sunday weeks from 02-11-2026; RAW values
 // with the nightly definitions over 7 days; developer-type roles only (QA
 // not shown, 2026-11-24 - their data stays in the database); "n/a"
 // and "fewer than N items"; evidence per metric; Excel; everything audited.
-describe('Weekly figures (PM only, e2e)', () => {
+describe('Weekly figures (PM + Executive only, e2e)', () => {
   let app: INestApplication;
   let ds: DataSource;
   let f: Fixtures;
@@ -62,6 +63,8 @@ describe('Weekly figures (PM only, e2e)', () => {
     await addUser('devops', 'devops', [f.projects.pLms]);
     await addUser('pmOther', 'program_manager', [f.projects.pA]);
     await addUser('devElsewhere', 'developer', [f.projects.pA]);
+    await addUser('execLms', 'executive', [f.projects.pLms]);
+    await addUser('execNone', 'executive', [f.projects.pA]);
     await addUser('hidden', 'developer', [f.projects.pLms], 'test.weekly@vistoria-test.invalid');
     await ds.query(`UPDATE projects SET "performanceTrackingEnabled" = true, "performanceTrackingSince" = '2026-11-02T00:00:00Z' WHERE id = $1`, [f.projects.pLms]);
     const [mod] = await ds.query(`SELECT id FROM modules WHERE "projectId" = $1`, [f.projects.pLms]);
@@ -142,8 +145,8 @@ describe('Weekly figures (PM only, e2e)', () => {
     expect(JSON.parse(a.details)).toMatchObject({ week: lastMonday, project: 'LMS' });
   });
 
-  it('everyone else gets 403 on every route - Admin, Executive, Developer, Designer, DevOps, QA', async () => {
-    const who = [f.users.admin, f.users.exec, f.users.devA, extra.designer, extra.devops, f.users.qaB];
+  it('everyone else gets 403 on every route - Admin, Developer, Designer, DevOps, QA', async () => {
+    const who = [f.users.admin, f.users.devA, extra.designer, extra.devops, f.users.qaB];
     for (const u of who) {
       await get(u, '/performance-tracking/scorecard/weekly').expect(403);
       await get(u, `/performance-tracking/scorecard/weekly/people/${f.users.devA.id}`).expect(403);
@@ -208,6 +211,28 @@ describe('Weekly figures (PM only, e2e)', () => {
     expect(ws.getRows(2, ws.rowCount - 1)!.map((r) => r.getCell(2).value).every((v) => ['developer', 'designer', 'devops'].includes(String(v)))).toBe(true);
     const [a] = await audits(WEEKLY_FIGURES_AUDIT.EXPORTED);
     expect(a.userId).toBe(f.users.pm.id);
+  });
+
+  it('Executive (2026-11-30): same access as a PM - table, person, Excel - same project rule, every call audited', async () => {
+    const body = (await get(extra.execLms, '/performance-tracking/scorecard/weekly').expect(200)).body;
+    expect(body.project).toMatchObject({ id: f.projects.pLms, name: 'LMS' });
+    expect(body.people.map((p: any) => p.userId)).toContain(f.users.devA.id);
+    expect(body.people.every((p: any) => ['developer', 'designer', 'devops'].includes(p.role))).toBe(true);
+    await get(extra.execLms, `/performance-tracking/scorecard/weekly/people/${f.users.devA.id}`).expect(200);
+    const res = await binary(extra.execLms, '/performance-tracking/scorecard/weekly/export').expect(200);
+    expect(res.headers['content-disposition']).toContain(`weekly-figures-lms-${ddmmyyyy(lastMonday)}.xlsx`);
+    const mine = async (action: string) => (await audits(action)).filter((a: any) => a.userId === extra.execLms.id);
+    expect(await mine(WEEKLY_FIGURES_AUDIT.VIEWED)).toHaveLength(1);
+    expect(await mine(WEEKLY_FIGURES_AUDIT.PERSON_VIEWED)).toHaveLength(1);
+    expect(await mine(WEEKLY_FIGURES_AUDIT.EXPORTED)).toHaveLength(1);
+    expect((await mine(WEEKLY_FIGURES_AUDIT.EXPORTED))[0]).toMatchObject({ userRole: 'executive', entityId: f.projects.pLms });
+    // Same project rule as a PM: an Executive on no tracked project sees nothing, 403 asking for LMS.
+    const none = (await get(extra.execNone, '/performance-tracking/scorecard/weekly').expect(200)).body;
+    expect(none.project).toBeNull();
+    expect(none.people).toEqual([]);
+    await get(extra.execNone, `/performance-tracking/scorecard/weekly?projectId=${f.projects.pLms}`).expect(403);
+    await get(extra.execNone, `/performance-tracking/scorecard/weekly/people/${f.users.devA.id}?projectId=${f.projects.pLms}`).expect(403);
+    await get(extra.execNone, `/performance-tracking/scorecard/weekly/export?projectId=${f.projects.pLms}`).expect(403);
   });
 
   it('the nightly run stores the same details as before (no evidence lists)', async () => {

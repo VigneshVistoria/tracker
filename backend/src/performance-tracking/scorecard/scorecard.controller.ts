@@ -79,8 +79,8 @@ export class ScorecardController {
     res.send(buffer);
   }
 
-  // Weekly figures (2026-11-24): Programme Manager ONLY (403 for everyone
-  // else, Admin included), own tracked projects only, every view audited.
+  // Weekly figures (2026-11-24): Programme Manager and (2026-11-30) Executive
+  // ONLY (403 for everyone else, Admin included), own tracked projects only, every view audited.
   @Get('weekly')
   async weekly(@Query('week') week: string | undefined, @Query('projectId') projectId: string | undefined, @Req() req: any) {
     return this.weeklyFigures.table(await this.me(req), dateOf(week), projectIdOf(projectId));

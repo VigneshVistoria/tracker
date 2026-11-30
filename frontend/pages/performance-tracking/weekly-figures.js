@@ -13,13 +13,16 @@ import { useToast } from '../../lib/toast';
 import { cellText, detailText, dmy, evidenceGroups, valueText, visibleItems, weekLabel } from '../../lib/weeklyFigures';
 
 const PM = 'program_manager';
+const EXEC = 'executive';
+// Same list as WEEKLY_FIGURES_ROLES in the backend (Executive added 2026-11-30).
+const ALLOWED = [PM, EXEC];
 const ROLE_TEXT = { developer: 'Developer', designer: 'Designer', devops: 'DevOps' };
 
 // Weekly figures (2026-11-24, the user's decisions): RAW values for one
 // completed Monday-Sunday week in one of the PM's own tracked projects,
 // the nightly definitions over 7 days; developer-type roles only (QA is
 // not shown here, 2026-11-24); no 1-5 scores.
-// Programme Manager ONLY - WeeklyFiguresService refuses everyone else
+// Programme Manager and Executive ONLY - WeeklyFiguresService refuses everyone else
 // (403); this page just doesn't call it for them. Every view, person view
 // and export is audited by the backend.
 export default function WeeklyFiguresPage() {
@@ -61,7 +64,7 @@ export default function WeeklyFiguresPage() {
   }, [router.isReady]);
 
   useEffect(() => {
-    if (role !== PM || selected) return;
+    if (!ALLOWED.includes(role) || selected) return;
     setError('');
     setData(null);
     apiFetch(`/performance-tracking/scorecard/weekly${params()}`)
@@ -70,7 +73,7 @@ export default function WeeklyFiguresPage() {
   }, [role, selected, params]);
 
   useEffect(() => {
-    if (role !== PM || !selected) return;
+    if (!ALLOWED.includes(role) || !selected) return;
     setError('');
     setPerson(null);
     apiFetch(`/performance-tracking/scorecard/weekly/people/${selected}${params()}`)
@@ -118,13 +121,13 @@ export default function WeeklyFiguresPage() {
           </div>
         </div>
 
-        {role && role !== PM && (
+        {role && !ALLOWED.includes(role) && (
           <div className={styles.panel}>
-            <p className={styles.notice}>Weekly figures are for Programme Managers only.</p>
+            <p className={styles.notice}>Weekly figures are for Programme Managers and Executives only.</p>
           </div>
         )}
 
-        {role === PM && (
+        {ALLOWED.includes(role) && (
           <>
             {error && (
               <p className={styles.error} role="alert">

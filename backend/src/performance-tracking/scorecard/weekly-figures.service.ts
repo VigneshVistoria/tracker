@@ -25,7 +25,9 @@ import { weeklyDeadline } from '../../weekly-status/weekly-status';
 // (Developer, Designer, DevOps) - QA is not shown here (2026-11-24, the
 // user's change; their data stays in the database). Every
 // view, person view and export is audited.
-export const WEEKLY_FIGURES_ROLES: UserRole[] = [UserRole.PROGRAM_MANAGER];
+// 2026-11-30: Executive added with the same access and the same project
+// rule (own tracked projects, as a member). Everyone else, Admin included, 403.
+export const WEEKLY_FIGURES_ROLES: UserRole[] = [UserRole.PROGRAM_MANAGER, UserRole.EXECUTIVE];
 export const WEEKLY_FIGURES_FIRST_WEEK = '2026-11-02';
 export const WEEKLY_FIGURES_AUDIT = {
   VIEWED: 'performance_weekly_figures_viewed',
@@ -84,7 +86,7 @@ export class WeeklyFiguresService {
   ) {}
 
   private assertPm(viewer: Viewer) {
-    if (!WEEKLY_FIGURES_ROLES.includes(viewer.role)) throw new ForbiddenException('Weekly figures are for Programme Managers only.');
+    if (!WEEKLY_FIGURES_ROLES.includes(viewer.role)) throw new ForbiddenException('Weekly figures are for Programme Managers and Executives only.');
   }
 
   // Completed Monday-Sunday weeks, newest first, from the first week.
