@@ -14,7 +14,7 @@ export class SrsRequirement {
   @Column()
   srsId: number;
 
-  // The SRS section (Stage 3 editor); null until then.
+  // The SRS section (Stage 3 editor, srs_sections).
   @Column({ type: 'int', nullable: true })
   sectionId: number | null;
 
@@ -36,6 +36,13 @@ export class SrsRequirement {
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
 
+  // Bumped on every save in the editor; an older version is refused (409).
+  @Column({ type: 'int', default: 1 })
+  version: number;
+
+  @Column({ type: 'int', nullable: true })
+  updatedByUserId: number | null;
+
   @Column({ type: 'timestamp', default: () => 'now()' })
   createdAt: Date;
 
@@ -44,4 +51,7 @@ export class SrsRequirement {
 
   @Column({ type: 'timestamp', nullable: true })
   deletedAt: Date | null;
+
+  @Column({ type: 'int', nullable: true })
+  deletedByUserId: number | null;
 }

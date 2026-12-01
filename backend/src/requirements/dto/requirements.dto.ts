@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from 'class-validator';
 import { FAIL_REASON_MAX, TEXT_MAX, TITLE_MAX } from '../requirements';
 
 // Something other than spaces.
@@ -272,4 +272,161 @@ export class MapTicketsQueryDto {
   @IsOptional()
   @IsIn(['all', 'mapped', 'unmapped'])
   mapped?: 'all' | 'mapped' | 'unmapped';
+}
+
+// ---- Stage 3: SRS editor ----
+
+export class CreateSectionDto {
+  @IsString()
+  @Matches(NOT_BLANK, NOT_BLANK_MSG)
+  @MaxLength(20)
+  number: string;
+
+  @IsString()
+  @Matches(NOT_BLANK, NOT_BLANK_MSG)
+  @MaxLength(TITLE_MAX)
+  title: string;
+
+  // Upper-case letters, checked in the service.
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  prefix?: string;
+
+  @IsOptional()
+  @IsInt()
+  parentId?: number;
+}
+
+export class UpdateSectionDto {
+  @IsInt()
+  @Min(1)
+  version: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(NOT_BLANK, NOT_BLANK_MSG)
+  @MaxLength(20)
+  number?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(NOT_BLANK, NOT_BLANK_MSG)
+  @MaxLength(TITLE_MAX)
+  title?: string;
+
+  // '' clears it.
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  prefix?: string;
+}
+
+export class OutlineItemDto {
+  @IsInt()
+  id: number;
+
+  @IsOptional()
+  @IsInt()
+  parentId?: number | null;
+}
+
+export class SaveOutlineDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => OutlineItemDto)
+  sections: OutlineItemDto[];
+}
+
+export class CreateBlockDto {
+  @IsIn(['text', 'requirement'])
+  kind: 'text' | 'requirement';
+
+  // Text block.
+  @IsOptional()
+  @IsString()
+  @MaxLength(200_000)
+  html?: string;
+
+  // Requirement block.
+  @IsOptional()
+  @IsString()
+  @MaxLength(TEXT_MAX)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(['high', 'medium', 'low'])
+  priority?: 'high' | 'medium' | 'low';
+
+  // Placed after this block; first in the section when missing.
+  @IsOptional()
+  @IsInt()
+  afterBlockId?: number;
+}
+
+export class UpdateTextBlockDto {
+  @IsInt()
+  @Min(1)
+  version: number;
+
+  @IsString()
+  @MaxLength(200_000)
+  html: string;
+}
+
+export class UpdateRequirementDto {
+  @IsInt()
+  @Min(1)
+  version: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(NOT_BLANK, NOT_BLANK_MSG)
+  @MaxLength(TEXT_MAX)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(['high', 'medium', 'low'])
+  priority?: 'high' | 'medium' | 'low';
+}
+
+export class MoveBlockDto {
+  @IsInt()
+  sectionId: number;
+
+  // Placed after this block; first in the section when missing / null.
+  @IsOptional()
+  @IsInt()
+  afterBlockId?: number | null;
+}
+
+export class CreateCommentDto {
+  @IsString()
+  @MaxLength(5000)
+  body: string;
+
+  @IsOptional()
+  @IsInt()
+  sectionId?: number;
+
+  @IsOptional()
+  @IsInt()
+  requirementId?: number;
+
+  @IsOptional()
+  @IsInt()
+  parentId?: number;
+}
+
+export class ResolveCommentDto {
+  @IsBoolean()
+  resolved: boolean;
+}
+
+export class UnlockSrsDto {
+  @IsString()
+  @MaxLength(TEXT_MAX)
+  reason: string;
 }

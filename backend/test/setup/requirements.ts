@@ -3,13 +3,13 @@ import * as path from 'path';
 import { DataSource } from 'typeorm';
 import { Fixtures, FixtureUser } from './fixtures';
 
-// Requirements traceability test data: the REAL Stage 1 + Stage 2 seed
+// Requirements traceability test data: the REAL Stage 1, 2 and 3 seed
 // files, aimed at the fixture LMS project and its PM ("Name pm"), plus
 // helpers for users and tickets.
 const MIGRATIONS = path.resolve(__dirname, '../../migrations');
 const noTx = (sql: string) => sql.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
 
-export async function seedRequirements(ds: DataSource, f: Fixtures, { clientItems = true } = {}) {
+export async function seedRequirements(ds: DataSource, f: Fixtures, { clientItems = true, sections = true } = {}) {
   const s1 = noTx(fs.readFileSync(path.join(MIGRATIONS, '2026-11-requirements-s1-seed.sql'), 'utf8'))
     .replace('v_project integer := 6; -- SEED_PROJECT', `v_project integer := ${f.projects.pLms};`)
     .replace(`v_reviewer_pattern text := 'Vignesh%'; -- SEED_REVIEWER`, `v_reviewer_pattern text := 'Name pm';`);
@@ -20,6 +20,13 @@ export async function seedRequirements(ds: DataSource, f: Fixtures, { clientItem
       `v_project integer := ${f.projects.pLms};`,
     );
     await ds.query(s2);
+  }
+  if (sections) {
+    const s3 = noTx(fs.readFileSync(path.join(MIGRATIONS, '2026-11-requirements-s3-seed.sql'), 'utf8')).replace(
+      'v_project integer := 6; -- SEED_PROJECT',
+      `v_project integer := ${f.projects.pLms};`,
+    );
+    await ds.query(s3);
   }
   return (await ds.query(`SELECT id FROM srs_documents WHERE "projectId" = $1`, [f.projects.pLms]))[0].id as number;
 }

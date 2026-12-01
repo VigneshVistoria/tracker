@@ -33,6 +33,8 @@ export class SrsDocument {
   @Column({ type: 'varchar', length: 20, default: 'draft' })
   status: SrsStatus;
 
+  // Internal sign-off (Stage 3) locks the SRS editor; PM/Admin may unlock
+  // only before client sign-off.
   @Column({ type: 'int', nullable: true })
   signedOffByUserId: number | null;
 
@@ -65,6 +67,13 @@ export class SrsDocument {
 
   @Column({ type: 'timestamp', nullable: true })
   clientSignedAt: Date | null;
+
+  // Sent for review (Stage 3).
+  @Column({ type: 'timestamp', nullable: true })
+  submittedForReviewAt: Date | null;
+
+  @Column({ type: 'int', nullable: true })
+  submittedByUserId: number | null;
 
   @Column({ type: 'int', nullable: true })
   createdByUserId: number | null;

@@ -9,6 +9,7 @@ export default function RequirementsTabs({ srsId, canLinkTickets }) {
   const q = srsId ? `?srs=${srsId}` : '';
   const tabs = [
     { href: '/requirements', label: 'Tree view' },
+    { href: '/requirements/editor', label: 'SRS editor' },
     ...(canLinkTickets
       ? [
           { href: '/requirements/map', label: 'Map tickets' },

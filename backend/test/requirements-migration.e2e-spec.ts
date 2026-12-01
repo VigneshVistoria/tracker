@@ -146,7 +146,8 @@ describe('Requirements Stage 1 migration + seed (e2e)', () => {
   });
 
   it('rollback removes everything, and the migration + seed apply again cleanly', async () => {
-    // Stage 2 sits on top of Stage 1: roll it back first, as on production.
+    // Stages 3 and 2 sit on top of Stage 1: roll them back first, as on production.
+    await ds.query(read('2026-11-requirements-s3.down.sql'));
     await ds.query(read('2026-11-requirements-s2.down.sql'));
     await ds.query(read('2026-11-requirements-s1.down.sql'));
     const left = await ds.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'srs\\_%'`);
@@ -157,6 +158,7 @@ describe('Requirements Stage 1 migration + seed (e2e)', () => {
     await ds.query(read('2026-11-requirements-s1.sql'));
     await ds.query(seedSql());
     await ds.query(read('2026-11-requirements-s2.sql'));
+    await ds.query(read('2026-11-requirements-s3.sql'));
     expect(await srsCount()).toBe(1);
   });
 });

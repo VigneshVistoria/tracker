@@ -240,13 +240,14 @@ const SCORE_PREVIEW_MIGRATION = path.resolve(__dirname, '../../migrations/2026-1
 const MEETING_TABLES = ['meeting_occurrences', 'meeting_attendance', 'meeting_attendance_imports'];
 // B3: score overrides (same folder) and the overrideRoles setting.
 const SCORECARD_MIGRATION = path.resolve(__dirname, '../../migrations/2026-11-performance-tracking-scorecard.sql');
-// Requirements traceability Stages 1-2 (2026-11-25): the srs_* tables (folder
+// Requirements traceability Stages 1-3 (2026-11-25): the srs_* tables (folder
 // left out of synchronize) and team_settings."requirementsTree", from the
 // real migration; every column checked against the entities below.
 const REQUIREMENTS_DIR = path.join(SRC, 'requirements');
 const REQUIREMENTS_MIGRATION = path.resolve(__dirname, '../../migrations/2026-11-requirements-s1.sql');
 const REQUIREMENTS_S2_MIGRATION = path.resolve(__dirname, '../../migrations/2026-11-requirements-s2.sql');
-const REQUIREMENTS_TABLES = ['srs_documents', 'srs_requirements', 'srs_epics', 'srs_stories', 'srs_story_requirements', 'srs_criteria', 'srs_criterion_results', 'srs_story_tickets', 'srs_ticket_criteria', 'srs_client_items', 'srs_client_item_stories'];
+const REQUIREMENTS_S3_MIGRATION = path.resolve(__dirname, '../../migrations/2026-11-requirements-s3.sql');
+const REQUIREMENTS_TABLES = ['srs_documents', 'srs_requirements', 'srs_epics', 'srs_stories', 'srs_story_requirements', 'srs_criteria', 'srs_criterion_results', 'srs_story_tickets', 'srs_ticket_criteria', 'srs_client_items', 'srs_client_item_stories', 'srs_sections', 'srs_blocks', 'srs_comments', 'srs_edit_history'];
 
 function entityFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
@@ -378,6 +379,7 @@ export async function buildTestSchema() {
   await base.query(fs.readFileSync(MY_WORK_SCREEN_MIGRATION, 'utf8'));
   await base.query(fs.readFileSync(REQUIREMENTS_MIGRATION, 'utf8'));
   await base.query(fs.readFileSync(REQUIREMENTS_S2_MIGRATION, 'utf8'));
+  await base.query(fs.readFileSync(REQUIREMENTS_S3_MIGRATION, 'utf8'));
   for (const [table, cols] of Object.entries(DEPENDENCY_TASKS_COLUMNS)) {
     await base.query(`ALTER TABLE "${table}" ${cols.map((c) => `DROP COLUMN "${c}"`).join(', ')}`);
   }

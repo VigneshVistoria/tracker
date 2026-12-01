@@ -8,25 +8,36 @@ import { RequirementsService } from './requirements.service';
 import { RequirementsEditService } from './requirements-edit.service';
 import { RequirementsClientService, SIGNED_DOC_MAX_BYTES, UploadedSrsFile } from './requirements-client.service';
 import { RequirementsTicketsService } from './requirements-tickets.service';
+import { RequirementsEditorService } from './requirements-editor.service';
 import {
   ApproveAtRiskDto,
   ClientSignOffDto,
   CloseClientItemDto,
+  CreateBlockDto,
   CreateClientItemDto,
+  CreateCommentDto,
   CreateCriterionDto,
+  CreateSectionDto,
   CreateEpicDto,
   CreateStoryDto,
   LinkTicketDto,
   MapTicketsDto,
   MapTicketsQueryDto,
+  MoveBlockDto,
   MoveTicketDto,
   ReorderCriteriaDto,
+  ResolveCommentDto,
   SaveCriterionResultDto,
+  SaveOutlineDto,
   SaveRequirementsSettingsDto,
+  UnlockSrsDto,
   UpdateClientItemDto,
   UpdateCriterionDto,
   UpdateEpicDto,
+  UpdateRequirementDto,
+  UpdateSectionDto,
   UpdateStoryDto,
+  UpdateTextBlockDto,
 } from './dto/requirements.dto';
 
 // The signed client document: one file, read in memory, size-capped while
@@ -44,6 +55,7 @@ export class RequirementsController {
     private edit: RequirementsEditService,
     private client: RequirementsClientService,
     private tickets: RequirementsTicketsService,
+    private editor: RequirementsEditorService,
     private usersService: UsersService,
   ) {}
 
@@ -234,5 +246,93 @@ export class RequirementsController {
   @Post('srs/:id/map')
   async map(@Param('id', ParseIntPipe) id: number, @Body() dto: MapTicketsDto, @Req() req: any) {
     return this.tickets.map(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  // ---- Stage 3: SRS editor ----
+
+  @Get('srs/:id/editor')
+  async editorPage(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.editor(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('srs/:id/sections')
+  async createSection(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateSectionDto, @Req() req: any) {
+    return this.editor.createSection(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Put('srs/:id/outline')
+  async saveOutline(@Param('id', ParseIntPipe) id: number, @Body() dto: SaveOutlineDto, @Req() req: any) {
+    return this.editor.saveOutline(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Patch('sections/:id')
+  async updateSection(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateSectionDto, @Req() req: any) {
+    return this.editor.updateSection(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Delete('sections/:id')
+  async deleteSection(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.deleteSection(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('sections/:id/blocks')
+  async createBlock(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateBlockDto, @Req() req: any) {
+    return this.editor.createBlock(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Patch('blocks/:id')
+  async updateTextBlock(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTextBlockDto, @Req() req: any) {
+    return this.editor.updateTextBlock(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('blocks/:id/move')
+  async moveBlock(@Param('id', ParseIntPipe) id: number, @Body() dto: MoveBlockDto, @Req() req: any) {
+    return this.editor.moveBlock(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Delete('blocks/:id')
+  async deleteBlock(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.deleteBlock(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Patch('srs-requirements/:id')
+  async updateRequirement(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRequirementDto, @Req() req: any) {
+    return this.editor.updateRequirement(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('srs/:id/comments')
+  async createComment(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateCommentDto, @Req() req: any) {
+    return this.editor.createComment(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Put('comments/:id/resolved')
+  async resolveComment(@Param('id', ParseIntPipe) id: number, @Body() dto: ResolveCommentDto, @Req() req: any) {
+    return this.editor.resolveComment(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Delete('comments/:id')
+  async deleteComment(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.deleteComment(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('srs/:id/submit')
+  async submit(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.submitForReview(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('srs/:id/sign-off')
+  async signOff(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.editor.signOff(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Post('srs/:id/unlock')
+  async unlock(@Param('id', ParseIntPipe) id: number, @Body() dto: UnlockSrsDto, @Req() req: any) {
+    return this.editor.unlock(id, dto, await this.me(req), req.user.tenantId);
+  }
+
+  @Get('srs/:id/history')
+  async history(@Param('id', ParseIntPipe) id: number, @Query('type') type: string | undefined, @Query('entityId') entityId: string | undefined, @Req() req: any) {
+    const n = entityId !== undefined && /^\d{1,9}$/.test(entityId) ? Number(entityId) : undefined;
+    return this.editor.historyList(id, await this.me(req), req.user.tenantId, type || undefined, n);
   }
 }

@@ -27,8 +27,12 @@ async function authedFetch(path, init, headers = {}) {
 }
 
 // Wraps fetch, automatically attaching the saved JWT as a Bearer token.
+// `quiet: true` (not sent to fetch) skips the refused-save toast, for a
+// caller that handles the refusal itself (the SRS editor's 409 "Reload
+// theirs / Keep mine"). The thrown Error carries `status` and `data`.
 export async function apiFetch(path, options = {}) {
-  const res = await authedFetch(path, options, { 'Content-Type': 'application/json' });
+  const { quiet, ...init } = options;
+  const res = await authedFetch(path, init, { 'Content-Type': 'application/json' });
 
   const data = await res.json().catch(() => ({}));
 
@@ -37,11 +41,14 @@ export async function apiFetch(path, options = {}) {
     // A refused save (4xx on anything but a read) is also announced, so
     // AppShell shows the reason as a toast - a page's own error box can be
     // off-screen, far from the form that was submitted.
-    const method = (options.method || 'GET').toUpperCase();
-    if (method !== 'GET' && res.status >= 400 && res.status < 500 && typeof window !== 'undefined') {
+    const method = (init.method || 'GET').toUpperCase();
+    if (!quiet && method !== 'GET' && res.status >= 400 && res.status < 500 && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('tracker:request-refused', { detail: message || 'Request failed' }));
     }
-    throw new Error(message || 'Request failed');
+    const err = new Error(message || 'Request failed');
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
 
   return data;

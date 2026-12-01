@@ -18,13 +18,18 @@ import { SrsStoryTicket } from './entities/srs-story-ticket.entity';
 import { SrsTicketCriterion } from './entities/srs-ticket-criterion.entity';
 import { SrsClientItem } from './entities/srs-client-item.entity';
 import { SrsClientItemStory } from './entities/srs-client-item-story.entity';
+import { SrsSection } from './entities/srs-section.entity';
+import { SrsBlock } from './entities/srs-block.entity';
+import { SrsComment } from './entities/srs-comment.entity';
+import { SrsEditHistory } from './entities/srs-edit-history.entity';
 import { RequirementsService } from './requirements.service';
 import { RequirementsEditService } from './requirements-edit.service';
 import { RequirementsClientService } from './requirements-client.service';
 import { RequirementsTicketsService } from './requirements-tickets.service';
+import { RequirementsEditorService } from './requirements-editor.service';
 import { RequirementsController } from './requirements.controller';
 
-export const REQUIREMENTS_ENTITIES = [SrsDocument, SrsRequirement, SrsEpic, SrsStory, SrsStoryRequirement, SrsCriterion, SrsCriterionResult, SrsStoryTicket, SrsTicketCriterion, SrsClientItem, SrsClientItemStory];
+export const REQUIREMENTS_ENTITIES = [SrsDocument, SrsRequirement, SrsEpic, SrsStory, SrsStoryRequirement, SrsCriterion, SrsCriterionResult, SrsStoryTicket, SrsTicketCriterion, SrsClientItem, SrsClientItemStory, SrsSection, SrsBlock, SrsComment, SrsEditHistory];
 
 // Requirements traceability (2026-11-25) - see ./requirements.ts.
 @Module({
@@ -32,6 +37,6 @@ export const REQUIREMENTS_ENTITIES = [SrsDocument, SrsRequirement, SrsEpic, SrsS
   controllers: [RequirementsController],
   // BaScopeGuard is app-wide (APP_GUARD): a Business Analyst may only use
   // Requirements (see common/ba-scope.guard.ts). No effect on other roles.
-  providers: [RequirementsService, RequirementsEditService, RequirementsClientService, RequirementsTicketsService, { provide: APP_GUARD, useClass: BaScopeGuard }],
+  providers: [RequirementsService, RequirementsEditService, RequirementsClientService, RequirementsTicketsService, RequirementsEditorService, { provide: APP_GUARD, useClass: BaScopeGuard }],
 })
 export class RequirementsModule {}
