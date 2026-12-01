@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import styles from '../styles/nextStep.module.css';
 import { apiFetch } from '../lib/api';
-import { stepStates, toneClass, toneLabel } from '../lib/nextStep';
+import { boxLabel, stepStates, toneClass, toneLabel } from '../lib/nextStep';
 
-// [CC-023] "Your next step" at the top of the task page - only for the
-// developer the task is assigned to, while dev_next_step is on for the
+// [CC-023] "Your next step" at the top of the task page - for the developer
+// the task is assigned to, and ([CC-023b]) for PM / Admin as "Developer's
+// next step (what <assignee> sees)", while dev_next_step is on for the
 // project (the backend decides; otherwise nothing shows). Display only.
 // `refreshKey` changes when the task changes, so the step follows it.
 export default function NextStepBox({ taskId, refreshKey }) {
@@ -23,7 +24,9 @@ export default function NextStepBox({ taskId, refreshKey }) {
   const tone = toneClass(step.tone);
   return (
     <section className={`${styles.box} ${styles[tone]}`} aria-labelledby="next-step-title" aria-live="polite">
-      <p className={styles.label}>Your next step · {toneLabel(step.tone)}</p>
+      <p className={styles.label}>
+        {boxLabel(data)} · {toneLabel(step.tone)}
+      </p>
       <h2 id="next-step-title" className={styles.title}>
         {step.title}
       </h2>

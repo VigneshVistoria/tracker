@@ -12,6 +12,8 @@ import { FIX_STATUSES, PASSED_STATUS, PEER_STATUSES, RELEASED_STATUSES, STEPS, W
 
 export const DEV_NEXT_STEP_AUDIT_SETTINGS = 'dev_next_step_settings_updated';
 const SETTINGS_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.PROGRAM_MANAGER];
+// [CC-023b] also see the box on any task of a switched-on project.
+const MANAGER_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.PROGRAM_MANAGER];
 // Statuses that are not "in progress" for the update / due-date checks.
 const NOT_IN_PROGRESS = [...FIX_STATUSES, ...WITH_QA_STATUSES, ...PEER_STATUSES, ...RELEASED_STATUSES, PASSED_STATUS, 'Pending PM Review', 'Hold', 'Escalated', 'Disputed', 'Closed', 'Junk'];
 
@@ -35,10 +37,13 @@ export class DevNextStepService {
     private auditLogService: AuditLogService,
   ) {}
 
-  // Only the developer the task is assigned to, on a switched-on project.
-  async forTask(taskId: number, user: User, tenantId: number) {
+  // The developer the task is assigned to, on a switched-on project - and
+  // ([CC-023b]) PM / Admin on any such task, who see exactly what the
+  // assignee sees (worked out for the assignee, not for themselves).
+  async forTask(taskId: number, viewer: User, tenantId: number) {
     const off = { on: false as const };
-    if (!DEVELOPER_EQUIVALENT_ROLES.includes(user.role)) return off;
+    const manager = MANAGER_ROLES.includes(viewer.role);
+    if (!manager && !DEVELOPER_EQUIVALENT_ROLES.includes(viewer.role)) return off;
     const settings = await this.teamSettingsRepository.findOne({ where: { tenantId } });
     const projectIds = resolveProjectIds(settings?.devNextStepProjectIds);
     if (!projectIds.length) return off;
@@ -47,7 +52,11 @@ export class DevNextStepService {
       `SELECT id, "projectId", status, "assigneeUserId", "dueDate"::text AS "dueDate", "pmWaitWorkingDays", "createdAt" FROM project_tasks WHERE id = $1 AND "tenantId" = $2`,
       [taskId, tenantId],
     );
-    if (!task || task.assigneeUserId !== user.id || !projectIds.includes(Number(task.projectId))) return off;
+    if (!task || task.assigneeUserId == null || !projectIds.includes(Number(task.projectId))) return off;
+    if (!manager && task.assigneeUserId !== viewer.id) return off;
+    // The assignee (a developer) - everything below is from their side.
+    const [user] = await q(`SELECT id, "fullName", email, role FROM users WHERE id = $1 AND "tenantId" = $2`, [task.assigneeUserId, tenantId]);
+    if (!user || !DEVELOPER_EQUIVALENT_ROLES.includes(user.role)) return off;
 
     const metricSettings = await this.metrics.getSettings(tenantId);
     const holidays = (await this.metrics.listHolidays(tenantId)).map((h) => h.date);
@@ -129,7 +138,13 @@ export class DevNextStepService {
 
     const step = nextStep({ status: task.status, dueDate: effectiveDueDate(task), daysSinceUpdate, freshWorkingDays, waiting, reason, criteriaCount, stage });
     if (!step) return off;
-    return { on: true as const, steps: [...STEPS], step };
+    return {
+      on: true as const,
+      viewer: (task.assigneeUserId === viewer.id ? 'assignee' : 'manager') as 'assignee' | 'manager',
+      assigneeName: user.fullName || user.email,
+      steps: [...STEPS],
+      step,
+    };
   }
 
   // ---- settings (Admin / PM) ----

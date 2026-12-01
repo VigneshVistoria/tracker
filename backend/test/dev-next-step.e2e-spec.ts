@@ -45,9 +45,37 @@ describe('Dev next step (e2e)', () => {
     expect(JSON.parse(a.details).after).toEqual({ devNextStepProjectIds: [f.projects.pLms] });
   });
 
-  it('only the developer the task is assigned to', async () => {
-    expect((await step()).on).toBe(true);
-    for (const u of [f.users.devNone, f.users.pm, f.users.qaB, f.users.admin]) expect(await step(u)).toEqual({ on: false });
+  it('the developer the task is assigned to; PM and Admin see what the assignee sees ([CC-023b]); nobody else', async () => {
+    const own = await step();
+    expect(own).toMatchObject({ on: true, viewer: 'assignee', assigneeName: 'Name devA' });
+    for (const u of [f.users.pm, f.users.admin]) {
+      const b = await step(u);
+      expect(b).toMatchObject({ on: true, viewer: 'manager', assigneeName: 'Name devA' });
+      expect(b.step).toEqual(own.step);
+    }
+    for (const u of [f.users.devNone, f.users.qaB, f.users.exec]) expect(await step(u)).toEqual({ on: false });
+    // Unassigned: nothing for anyone.
+    await set(`UPDATE project_tasks SET "assigneeUserId" = NULL WHERE id = $1`, [task]);
+    try {
+      expect(await step(f.users.pm)).toEqual({ on: false });
+    } finally {
+      await set(`UPDATE project_tasks SET "assigneeUserId" = $2 WHERE id = $1`, [task, f.users.devA.id]);
+    }
+  });
+
+  // [CC-023b] the PM sees the assignee's view: "you" is the assignee, and the
+  // progress-note clock is the assignee's (a PM note does not reset it).
+  it('PM view is worked out for the assignee, not for the PM', async () => {
+    await set(`UPDATE project_tasks SET "dueDate" = (now() + interval '10 days')::date, "createdAt" = now() - interval '20 days' WHERE id = $1`, [task]);
+    await set(`INSERT INTO task_progress_notes ("tenantId", "taskId", "projectId", "authorUserId", body, "taskStatus") VALUES ($1, $2, $3, $4, 'PM note', 'Development')`, [
+      f.tenants.t1,
+      task,
+      f.projects.pLms,
+      f.users.pm.id,
+    ]);
+    expect((await step(f.users.pm)).step.title).toBe('Add a progress note');
+    await set(`DELETE FROM task_progress_notes WHERE "taskId" = $1`, [task]);
+    await set(`UPDATE project_tasks SET "dueDate" = NULL, "createdAt" = now() WHERE id = $1`, [task]);
   });
 
   it('in progress: due date, then dependency, then progress note, then self-test with the "Done when" count', async () => {

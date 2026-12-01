@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stepStates, toneClass, toneLabel } from '../nextStep.js';
+import { stepStates, toneClass, toneLabel, boxLabel } from '../nextStep.js';
 
 test('step states around the current one', () => {
   const s = stepStates(['A', 'B', 'C', 'D'], 3);
@@ -14,4 +14,10 @@ test('tones', () => {
   assert.equal(toneClass('odd'), 'wait');
   assert.equal(toneLabel('action'), 'Your move');
   assert.equal(toneLabel('done'), 'Finished');
+});
+
+test('label for the assignee vs PM / Admin', () => {
+  assert.equal(boxLabel({ viewer: 'assignee', assigneeName: 'Wasay' }), 'Your next step');
+  assert.equal(boxLabel({ viewer: 'manager', assigneeName: 'Wasay' }), "Developer's next step (what Wasay sees)");
+  assert.equal(boxLabel({ viewer: 'manager' }), "Developer's next step (what the assignee sees)");
 });

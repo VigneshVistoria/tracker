@@ -13,3 +13,9 @@ export function toneClass(tone) {
 export function toneLabel(tone) {
   return { action: 'Your move', wait: 'Nothing to do now', problem: 'Needs you', done: 'Finished' }[tone] || '';
 }
+
+// [CC-023b] PM / Admin see the assignee's box, labelled as such.
+export function boxLabel(data) {
+  if (data && data.viewer === 'manager') return `Developer's next step (what ${data.assigneeName || 'the assignee'} sees)`;
+  return 'Your next step';
+}
