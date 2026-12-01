@@ -69,8 +69,8 @@ describe('Requirements tree (e2e)', () => {
   });
 
   it('switch OFF: the feature does not exist (404), /me says off', async () => {
-    expect((await get(f.users.admin, '/requirements/me').expect(200)).body).toEqual({ on: false, canView: false, canRecordResults: false, canManageSettings: true, isBa: false });
-    expect((await get(f.users.qaB, '/requirements/me').expect(200)).body).toEqual({ on: false, canView: false, canRecordResults: false, canManageSettings: false, isBa: false });
+    expect((await get(f.users.admin, '/requirements/me').expect(200)).body).toEqual({ on: false, canView: false, canRecordResults: false, canImport: false, canManageSettings: true, isBa: false });
+    expect((await get(f.users.qaB, '/requirements/me').expect(200)).body).toEqual({ on: false, canView: false, canRecordResults: false, canImport: false, canManageSettings: false, isBa: false });
     await get(f.users.admin, '/requirements/srs').expect(404);
     await get(f.users.admin, `/requirements/srs/${srsId}/tree`).expect(404);
     await result(f.users.pm, await criterionId('US-01', 1), { result: 'pass' }).expect(404);
@@ -82,11 +82,11 @@ describe('Requirements tree (e2e)', () => {
       await setSwitch(u, true).expect(403);
     }
     await setSwitch(f.users.pm, 'yes' as any).expect(400);
-    expect((await setSwitch(f.users.pm, true).expect(200)).body).toEqual({ requirementsTree: true });
+    expect((await setSwitch(f.users.pm, true).expect(200)).body).toEqual({ requirementsTree: true, requirementsImport: false });
     const [a] = await ds.query(`SELECT "userId", details FROM audit_logs WHERE action = $1`, [REQUIREMENTS_AUDIT.SETTINGS_UPDATED]);
     expect(a.userId).toBe(f.users.pm.id);
-    expect(JSON.parse(a.details)).toEqual({ before: { requirementsTree: false }, after: { requirementsTree: true } });
-    expect((await get(f.users.qaB, '/requirements/me').expect(200)).body).toEqual({ on: true, canView: true, canRecordResults: true, canManageSettings: false, isBa: false });
+    expect(JSON.parse(a.details)).toEqual({ before: { requirementsTree: false, requirementsImport: false }, after: { requirementsTree: true, requirementsImport: false } });
+    expect((await get(f.users.qaB, '/requirements/me').expect(200)).body).toEqual({ on: true, canView: true, canRecordResults: true, canImport: false, canManageSettings: false, isBa: false });
     expect((await get(f.users.exec, '/requirements/me').expect(200)).body).toMatchObject({ on: true, canView: true, canRecordResults: false });
     expect((await get(f.users.devA, '/requirements/me').expect(200)).body).toMatchObject({ on: true, canView: false });
   });

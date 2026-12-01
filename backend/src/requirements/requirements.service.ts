@@ -17,6 +17,7 @@ import {
   StoryFacts,
   averagePercent,
   canApprove,
+  canImportWorkItems,
   canCloseClientItems,
   canEditStory,
   canLinkTickets,
@@ -60,12 +61,20 @@ export class RequirementsService {
     return resolveRequirementsTree(row?.requirementsTree);
   }
 
+  // Work-item import switch (2026-12-01): only meaningful while Requirements is on.
+  async isImportOn(tenantId: number): Promise<boolean> {
+    const row = await this.teamSettingsRepository.findOne({ where: { tenantId } });
+    return resolveRequirementsTree(row?.requirementsTree) && row?.requirementsImport === true;
+  }
+
   async forMe(user: User, tenantId: number) {
     const on = await this.isOn(tenantId);
+    const importOn = on && (await this.isImportOn(tenantId));
     return {
       on,
       canView: on && canViewRequirements(user.role),
       canRecordResults: on && canRecordResults(user.role),
+      canImport: importOn && canImportWorkItems(user.role),
       canManageSettings: REQUIREMENTS_SETTINGS_ROLES.includes(user.role),
       isBa: user.role === 'ba',
     };
@@ -105,17 +114,22 @@ export class RequirementsService {
 
   async settings(user: User, tenantId: number) {
     this.assertSettingsEditor(user);
-    return { requirementsTree: await this.isOn(tenantId) };
+    const row = await this.teamSettingsRepository.findOne({ where: { tenantId } });
+    return { requirementsTree: resolveRequirementsTree(row?.requirementsTree), requirementsImport: row?.requirementsImport === true };
   }
 
   async saveSettings(dto: SaveRequirementsSettingsDto, user: User, tenantId: number) {
     this.assertSettingsEditor(user);
-    const before = await this.isOn(tenantId);
+    const before = await this.settings(user, tenantId);
+    const after = {
+      requirementsTree: dto.requirementsTree,
+      requirementsImport: dto.requirementsImport === undefined ? before.requirementsImport : dto.requirementsImport,
+    };
     const existing = await this.teamSettingsRepository.findOne({ where: { tenantId } });
     if (existing) {
-      await this.teamSettingsRepository.update({ tenantId }, { requirementsTree: dto.requirementsTree, updatedByUserId: user.id });
+      await this.teamSettingsRepository.update({ tenantId }, { ...after, updatedByUserId: user.id });
     } else {
-      await this.teamSettingsRepository.save(this.teamSettingsRepository.create({ tenantId, requirementsTree: dto.requirementsTree, updatedByUserId: user.id }));
+      await this.teamSettingsRepository.save(this.teamSettingsRepository.create({ tenantId, ...after, updatedByUserId: user.id }));
     }
     await this.auditLogService.record({
       userId: user.id,
@@ -125,7 +139,7 @@ export class RequirementsService {
       tenantId,
       entityType: 'TeamSettings',
       entityId: tenantId,
-      details: { before: { requirementsTree: before }, after: { requirementsTree: dto.requirementsTree } },
+      details: { before, after },
     });
     return this.settings(user, tenantId);
   }

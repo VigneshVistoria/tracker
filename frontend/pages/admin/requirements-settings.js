@@ -7,6 +7,7 @@ import { apiFetch } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { useConfirm } from '../../lib/confirm';
 import { redirectToSignIn } from '../../lib/session';
+import { resetCanImport } from '../../components/requirements/RequirementsTabs';
 
 // Requirements traceability switch "requirements_tree" (2026-11-25) - Admin
 // and Program Manager (backend: REQUIREMENTS_SETTINGS_ROLES, audited).
@@ -21,6 +22,9 @@ export default function RequirementsSettingsPage() {
   const confirmAction = useConfirm();
   const [saved, setSaved] = useState(null);
   const [on, setOn] = useState(false);
+  // Work-item import switch (2026-12-01): Program Manager imports Excel.
+  const [savedImport, setSavedImport] = useState(false);
+  const [importOn, setImportOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,13 +42,22 @@ export default function RequirementsSettingsPage() {
       .then((body) => {
         setSaved(body.requirementsTree);
         setOn(body.requirementsTree);
+        setSavedImport(!!body.requirementsImport);
+        setImportOn(!!body.requirementsImport);
       })
       .catch((err) => setError(err.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const save = async () => {
-    const ok = await confirmAction({
+    const treeChanged = on !== saved;
+    const ok = await confirmAction(!treeChanged ? {
+      title: importOn ? 'Switch work-item import on?' : 'Switch work-item import off?',
+      message: importOn
+        ? 'Program Managers get an Import tab under Requirements: upload an Excel work-item tree, preview it, then import epics, stories, decisions and real Tracker tasks. Admin and everyone else cannot import.'
+        : 'The Import tab disappears. Nothing that was imported is removed.',
+      confirmLabel: importOn ? 'Switch on' : 'Switch off',
+    } : {
       title: on ? 'Switch Requirements on?' : 'Switch Requirements off?',
       message: on
         ? 'Admin, Program Manager and Executive will see Requirements for every project; QA and BA for the projects they are on. BA, PM and Admin edit stories; QA, PM and Admin record Pass/Fail. The BA role can be given to users.'
@@ -55,11 +68,14 @@ export default function RequirementsSettingsPage() {
     setBusy(true);
     setError('');
     try {
-      const body = await apiFetch('/requirements/settings', { method: 'PUT', body: JSON.stringify({ requirementsTree: on }) });
+      const body = await apiFetch('/requirements/settings', { method: 'PUT', body: JSON.stringify({ requirementsTree: on, requirementsImport: importOn }) });
       setSaved(body.requirementsTree);
       setOn(body.requirementsTree);
+      setSavedImport(!!body.requirementsImport);
+      setImportOn(!!body.requirementsImport);
       resetRequirementsMe();
-      showToast(`Requirements switched ${body.requirementsTree ? 'on' : 'off'}`, 'success');
+      resetCanImport();
+      showToast(treeChanged ? `Requirements switched ${body.requirementsTree ? 'on' : 'off'}` : `Work-item import switched ${body.requirementsImport ? 'on' : 'off'}`, 'success');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -95,8 +111,19 @@ export default function RequirementsSettingsPage() {
               On - Admin, Program Manager, Executive, and QA and BA on their projects
             </label>
           </fieldset>
+          <fieldset style={{ border: 0, padding: 0, margin: 'var(--space-4) 0 0' }}>
+            <legend className={styles.cardTitle}>Work-item import from Excel (requirementsImport)</legend>
+            <label className={styles.checkboxRow}>
+              <input type="radio" name="requirements-import" checked={!importOn} onChange={() => setImportOn(false)} disabled={busy} />
+              Off - nobody can import
+            </label>
+            <label className={styles.checkboxRow}>
+              <input type="radio" name="requirements-import" checked={importOn} onChange={() => setImportOn(true)} disabled={busy} />
+              On - Program Managers can import (needs Requirements on)
+            </label>
+          </fieldset>
           <div style={{ marginTop: 'var(--space-4)' }}>
-            <button type="button" className={`${styles.button} ${styles.buttonAccent}`} disabled={on === saved || busy} onClick={save}>
+            <button type="button" className={`${styles.button} ${styles.buttonAccent}`} disabled={(on === saved && importOn === savedImport) || busy} onClick={save}>
               {busy ? 'Saving...' : 'Save'}
             </button>
           </div>

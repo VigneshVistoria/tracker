@@ -9,6 +9,11 @@ const NOT_BLANK_MSG = { message: '$property cannot be empty' };
 export class SaveRequirementsSettingsDto {
   @IsBoolean()
   requirementsTree: boolean;
+
+  // Work-item import switch (2026-12-01). Omitted = unchanged.
+  @IsOptional()
+  @IsBoolean()
+  requirementsImport?: boolean;
 }
 
 // Fail needs a reason of at least FAIL_REASON_MIN characters (checked in
@@ -429,4 +434,41 @@ export class UnlockSrsDto {
   @IsString()
   @MaxLength(TEXT_MAX)
   reason: string;
+}
+
+// Work-item import (2026-12-01), sent as multipart fields with the .xlsx.
+// assignees = JSON object: name as in the file -> user id (0 = unassigned).
+export class ImportWorkItemsDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectId: number;
+
+  // An SRS of that project; omitted = a new SRS (draft, v1.0) is created
+  // for the project by the import.
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  srsId?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(TITLE_MAX)
+  newSrsName?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  moduleId: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  phaseId: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  assignees?: string;
 }

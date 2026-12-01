@@ -66,7 +66,17 @@ export const REQUIREMENTS_AUDIT = {
   TICKET_LINKED: 'requirements_ticket_linked',
   TICKET_UNLINKED: 'requirements_ticket_unlinked',
   TICKET_MOVED: 'requirements_ticket_moved',
+  WORK_ITEMS_IMPORTED: 'requirements_work_items_imported',
+  WORK_ITEMS_IMPORT_BLOCKED: 'requirements_work_items_import_blocked',
 } as const;
+
+// Work-item import from Excel (2026-12-01, decided by the user): Program
+// Manager only - Admin and everyone else are refused (and the attempt is
+// audited), same as the Tasks bulk import. Behind "requirementsImport".
+export const REQUIREMENTS_IMPORT_ROLES: UserRole[] = [UserRole.PROGRAM_MANAGER];
+export function canImportWorkItems(role: UserRole): boolean {
+  return REQUIREMENTS_IMPORT_ROLES.includes(role);
+}
 
 export function canViewRequirements(role: UserRole): boolean {
   return REQUIREMENTS_VIEW_ALL_ROLES.includes(role) || REQUIREMENTS_VIEW_OWN_ROLES.includes(role);

@@ -146,7 +146,8 @@ describe('Requirements Stage 1 migration + seed (e2e)', () => {
   });
 
   it('rollback removes everything, and the migration + seed apply again cleanly', async () => {
-    // Stages 3 and 2 sit on top of Stage 1: roll them back first, as on production.
+    // The import tables and Stages 3 and 2 sit on top of Stage 1: roll them back first, as on production.
+    await ds.query(read('2026-12-requirements-import.down.sql'));
     await ds.query(read('2026-11-requirements-s3.down.sql'));
     await ds.query(read('2026-11-requirements-s2.down.sql'));
     await ds.query(read('2026-11-requirements-s1.down.sql'));
@@ -159,6 +160,7 @@ describe('Requirements Stage 1 migration + seed (e2e)', () => {
     await ds.query(seedSql());
     await ds.query(read('2026-11-requirements-s2.sql'));
     await ds.query(read('2026-11-requirements-s3.sql'));
+    await ds.query(read('2026-12-requirements-import.sql'));
     expect(await srsCount()).toBe(1);
   });
 });

@@ -78,6 +78,12 @@ export class TeamSettings {
   @Column({ default: false })
   requirementsTree: boolean;
 
+  // Requirements work-item import from Excel (2026-12-01,
+  // migrations/2026-12-requirements-import.sql): Admin/PM switch, OFF by
+  // default; only a Program Manager can import. See requirements/srs-import.ts.
+  @Column({ default: false })
+  requirementsImport: boolean;
+
   @UpdateDateColumn()
   updatedAt: Date;
 

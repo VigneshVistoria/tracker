@@ -9,9 +9,12 @@ import { RequirementsEditService } from './requirements-edit.service';
 import { RequirementsClientService, SIGNED_DOC_MAX_BYTES, UploadedSrsFile } from './requirements-client.service';
 import { RequirementsTicketsService } from './requirements-tickets.service';
 import { RequirementsEditorService } from './requirements-editor.service';
+import { RequirementsImportService, UploadedImportFile } from './requirements-import.service';
+import { IMPORT_MAX_BYTES } from './srs-import';
 import {
   ApproveAtRiskDto,
   ClientSignOffDto,
+  ImportWorkItemsDto,
   CloseClientItemDto,
   CreateBlockDto,
   CreateClientItemDto,
@@ -43,6 +46,8 @@ import {
 // The signed client document: one file, read in memory, size-capped while
 // reading; type checked by content in the service.
 const SIGNED_DOC_INTERCEPTOR = FileInterceptor('file', { limits: { fileSize: SIGNED_DOC_MAX_BYTES, files: 1, fields: 5 } });
+// The work-item import workbook (.xlsx), read in memory.
+const IMPORT_INTERCEPTOR = FileInterceptor('file', { limits: { fileSize: IMPORT_MAX_BYTES, files: 1, fields: 6 } });
 
 // Requirements traceability - see ./requirements.ts. Roles and project
 // scoping are checked in the services; with the switch OFF everything but
@@ -56,6 +61,7 @@ export class RequirementsController {
     private client: RequirementsClientService,
     private tickets: RequirementsTicketsService,
     private editor: RequirementsEditorService,
+    private importer: RequirementsImportService,
     private usersService: UsersService,
   ) {}
 
@@ -66,6 +72,27 @@ export class RequirementsController {
   @Get('me')
   async forMe(@Req() req: any) {
     return this.requirements.forMe(await this.me(req), req.user.tenantId);
+  }
+
+  // ---- work-item import from Excel (Program Manager only) ----
+
+  @Get('import/options')
+  async importOptions(@Req() req: any) {
+    return this.importer.options(await this.me(req), req.user.tenantId);
+  }
+
+  // Dry run: nothing is saved.
+  @Post('import/preview')
+  @UseInterceptors(IMPORT_INTERCEPTOR)
+  async importPreview(@Body() dto: ImportWorkItemsDto, @UploadedFile() file: UploadedImportFile | undefined, @Req() req: any) {
+    return this.importer.preview(dto, file, await this.me(req), req.user.tenantId);
+  }
+
+  // All or nothing, in one transaction.
+  @Post('import')
+  @UseInterceptors(IMPORT_INTERCEPTOR)
+  async importRun(@Body() dto: ImportWorkItemsDto, @UploadedFile() file: UploadedImportFile | undefined, @Req() req: any) {
+    return this.importer.run(dto, file, await this.me(req), req.user.tenantId);
   }
 
   @Get('settings')

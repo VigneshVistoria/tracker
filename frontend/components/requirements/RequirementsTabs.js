@@ -1,11 +1,32 @@
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import styles from '../../styles/issues.module.css';
+import { apiFetch } from '../../lib/api';
+
+// "Import" tab (2026-12-01): only for a Program Manager while the
+// requirementsImport switch is on. Asked once per page load.
+let canImportOnce = null;
+function loadCanImport() {
+  if (!canImportOnce) canImportOnce = apiFetch('/requirements/me').then((r) => !!r.canImport).catch(() => ((canImportOnce = null), false));
+  return canImportOnce;
+}
+export function resetCanImport() {
+  canImportOnce = null;
+}
 
 // Tabs across the Requirements pages. Map / Unmapped tickets are PM/Admin
 // only (the backend refuses everyone else anyway).
 export default function RequirementsTabs({ srsId, canLinkTickets }) {
   const { pathname } = useRouter();
+  const [canImport, setCanImport] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadCanImport().then((v) => live && setCanImport(v));
+    return () => {
+      live = false;
+    };
+  }, []);
   const q = srsId ? `?srs=${srsId}` : '';
   const tabs = [
     { href: '/requirements', label: 'Tree view' },
@@ -17,6 +38,7 @@ export default function RequirementsTabs({ srsId, canLinkTickets }) {
         ]
       : []),
     { href: '/requirements/client-items', label: 'Client items' },
+    ...(canImport ? [{ href: '/requirements/import', label: 'Import' }] : []),
   ];
   return (
     <nav className={styles.tabs} aria-label="Requirements">
