@@ -157,14 +157,19 @@ describe('Work status (e2e)', () => {
     expect(after).toEqual(before);
   });
 
-  // [CC-008] Done in green, dated in EAT (22:00 UTC on 24-11 is 25-11).
-  it('waited-for task done: "Done DD-MM-YYYY" in the team time zone', async () => {
+  // The waited-for task reaches Pass: the dependency-tasks trigger
+  // (migrations/2026-11-dependency-tasks.sql) resolves its dependency, so
+  // devA is no longer waiting on it - the row moves to the newer open one.
+  // (The green "Done DD-MM-YYYY" text is covered by the pure spec.)
+  it('waited-for task done: its dependency resolves and the row moves to the next open one', async () => {
     await put(f.users.pm, { enabled: true, pilotUserIds: [], workStatus: true }).expect(200);
+    const [first, second] = await ds.query(`SELECT id FROM task_dependency_tickets WHERE "parentTaskId" = $1 ORDER BY "createdAt"`, [ids.waiting]);
     await ds.query(`UPDATE project_tasks SET status = 'Pass', "dueDate" = '2026-11-01', "completedAt" = '2026-11-24T22:00:00Z' WHERE id = $1`, [ids.linked]);
+    expect((await ds.query(`SELECT status FROM task_dependency_tickets WHERE id = $1`, [first.id]))[0].status).toBe('resolved');
     const body = (await get(f.users.devA, '/tasks/mine/work-status').expect(200)).body;
     const w = body.items.find((i: any) => i.taskId === ids.waiting);
-    expect(w.detail.text).toBe(`#${ids.linked} Need API (dependency) · Pass`);
-    expect(w.detail.due).toEqual({ text: 'Done 25-11-2026', tone: 'done' });
+    expect(w.label).toBe(`Waiting on Name devNone · Dependency #${second.id}`);
+    expect(w.detail.text).toBe(`Dependency #${second.id} Need API · Open`);
   });
 });
 

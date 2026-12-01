@@ -409,6 +409,9 @@ export class ScorecardService {
     const built = await this.build(tenantId, night, dto.userId);
     const card = built.cards[0];
     if (!card || card.state === 'baseline') throw new BadRequestException('This person has no scores yet (Baseline or no data), so there is nothing to override.');
+    // CC-018: a person who is not measured shows no scores, and an override
+    // would be stored and audited but never shown - refuse it.
+    if (card.state === 'no_access') throw new BadRequestException('This person is not measured (no access), so there is nothing to override.');
     const metric = card.metrics.find((m) => m.metric === dto.metric)!;
     // The computed score is kept, whatever an earlier override said.
     const originalScore = metric.computedScore;

@@ -67,6 +67,10 @@ describe('Weekly figures (PM + Executive only, e2e)', () => {
     await addUser('execNone', 'executive', [f.projects.pA]);
     await addUser('hidden', 'developer', [f.projects.pLms], 'test.weekly@vistoria-test.invalid');
     await ds.query(`UPDATE projects SET "performanceTrackingEnabled" = true, "performanceTrackingSince" = '2026-11-02T00:00:00Z' WHERE id = $1`, [f.projects.pLms]);
+    // CC-018: stand-ups before a person's first login do not count for C6.
+    // The fixtures stamp first login = now, so devA "has logged in since
+    // 01-11-2026" - before the tracked weeks - like a real, active user.
+    await ds.query(`UPDATE users SET "firstLoginAt" = '2026-11-01T00:00:00Z' WHERE id = $1`, [f.users.devA.id]);
     const [mod] = await ds.query(`SELECT id FROM modules WHERE "projectId" = $1`, [f.projects.pLms]);
     const [phase] = await ds.query(`INSERT INTO phases ("tenantId", "projectId", "projectName", "moduleId", "moduleName", name) VALUES ($1, $2, 'LMS', $3, 'LMS Module', 'Build') RETURNING id`, [f.tenants.t1, f.projects.pLms, mod.id]);
     const task = async (title: string, u: FixtureUser) =>
@@ -116,8 +120,9 @@ describe('Weekly figures (PM + Executive only, e2e)', () => {
   it('a Programme Manager sees last week for their tracked project by default, raw values, audited', async () => {
     const body = (await get(f.users.pm, '/performance-tracking/scorecard/weekly').expect(200)).body;
     expect(body.week).toEqual({ monday: lastMonday, sunday: addCalendarDays(lastMonday, 6) });
-    expect(body.project).toEqual({ id: f.projects.pLms, name: 'LMS' });
-    expect(body.choices.projects).toEqual([{ id: f.projects.pLms, name: 'LMS' }]);
+    // qaAuto (CC-016): quick QA Pass/Fail is off for this project.
+    expect(body.project).toEqual({ id: f.projects.pLms, name: 'LMS', qaAuto: false });
+    expect(body.choices.projects).toEqual([{ id: f.projects.pLms, name: 'LMS', qaAuto: false }]);
     expect(body.choices.weeks[0]).toBe(lastMonday);
     expect(body.choices.weeks[body.choices.weeks.length - 1]).toBe('2026-11-02');
     expect(body.groups.map((g: any) => g.metrics).flat()).toEqual(['D1', 'D2', 'D3', 'D4', 'Q1', 'Q2', 'Q3', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'O1', 'O2', 'O3', 'O4', 'O5', 'L1', 'L2']);

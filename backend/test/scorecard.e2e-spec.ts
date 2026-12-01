@@ -50,6 +50,9 @@ describe('Performance Tracking scorecard (B3, e2e)', () => {
     // Own figures for developers are OFF by default since 2026-11-11 - this file
     // checks the "only their own" rule, so an Admin allows it here.
     await http().patch('/own-metrics-visibility').set(auth(f.users.admin)).send({ roles: ['developer'] }).expect(200);
+    // CC-018: only people on the project are measured. The night below is for
+    // Project A; devNone is on LMS only in the fixtures, so add them here.
+    await ds.query(`INSERT INTO user_projects ("usersId", "projectsId") VALUES ($1, $2)`, [f.users.devNone.id, f.projects.pA]);
     await seedNight(f.users.devA.id, 'scoring');
     await seedNight(f.users.devNone.id, 'baseline');
     // B4: overrides by named user - Admin here, for the override tests.
@@ -147,6 +150,16 @@ describe('Performance Tracking scorecard (B3, e2e)', () => {
       await post(f.users.admin, '/performance-tracking/scorecard/overrides', { ...body, metric: 'O5' }).expect(400);
       await post(f.users.admin, '/performance-tracking/scorecard/overrides', { ...body, userId: f.users.admin.id }).expect(403);
       await post(f.users.admin, '/performance-tracking/scorecard/overrides', { ...body, userId: f.users.devNone.id }).expect(400);
+      // CC-018: not measured (never logged in) - nothing to override, nothing stored.
+      await ds.query(`UPDATE users SET "firstLoginAt" = NULL WHERE id = $1`, [f.users.devNone.id]);
+      try {
+        const r = await post(f.users.admin, '/performance-tracking/scorecard/overrides', { ...body, userId: f.users.devNone.id }).expect(400);
+        expect(r.body.message).toMatch(/not measured \(no access\)/);
+      } finally {
+        await ds.query(`UPDATE users SET "firstLoginAt" = now() WHERE id = $1`, [f.users.devNone.id]);
+      }
+      expect(await ds.query(`SELECT id FROM performance_score_overrides`)).toEqual([]);
+      expect(await ds.query(`SELECT id FROM audit_logs WHERE action = $1`, [SCORECARD_AUDIT.OVERRIDE_SET])).toEqual([]);
     });
 
     it('sets the score, keeps the computed one, and audits it; a second one replaces the first', async () => {

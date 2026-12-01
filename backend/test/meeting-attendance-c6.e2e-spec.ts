@@ -63,6 +63,10 @@ describe('C6 meeting attendance - Excused and scorecard row (e2e)', () => {
     // Own figures for developers are OFF by default since 2026-11-11 - this file
     // checks the "only their own" rule, so an Admin allows it here.
     await http().patch('/own-metrics-visibility').set(auth(f.users.admin)).send({ roles: ['developer'] }).expect(200);
+    // CC-018: stand-ups before a person's first login do not count for C6.
+    // The fixtures stamp first login = now; devA has been logging in for 60
+    // days (before the 28-day window and the -40 meeting), like a real user.
+    await ds.query(`UPDATE users SET "firstLoginAt" = now() - interval '60 days' WHERE id = $1`, [f.users.devA.id]);
     for (const [k, o] of [['m1', -2], ['m2', -3], ['m3', -4], ['m4', -5], ['m5', -6], ['old', -40]] as const) await meeting(k, o);
     await meeting('noreport', -7, 'no_report');
     await person('a1', 'm1', f.users.devA, 'on_time');
