@@ -93,6 +93,8 @@ describe('Requirements work-item import (e2e)', () => {
   afterAll(async () => {
     if (ds) {
       await ds.query(`DELETE FROM srs_import_keys; DELETE FROM srs_imports;`);
+      // Leave no tasks / links behind for the next test file (they share the fixture projects).
+      await ds.query(`TRUNCATE srs_story_tickets, project_tasks RESTART IDENTITY CASCADE`);
       await ds.query(`TRUNCATE team_settings, audit_logs RESTART IDENTITY CASCADE`);
     }
     if (app) await app.close();
@@ -177,7 +179,7 @@ describe('Requirements work-item import (e2e)', () => {
     expect(after.imports).toBe(1);
 
     const [story] = await ds.query(`SELECT s.*, e.code AS epic FROM srs_stories s JOIN srs_epics e ON e.id = s."epicId" WHERE s.code = 'ST-1'`);
-    expect(story).toMatchObject({ epic: 'EP-1', status: 'draft', asA: 'clerk', iWant: 'record a lien', soThat: 'it is tracked', srsId });
+    expect(story).toMatchObject({ epic: 'EP-1', status: 'draft', asA: 'clerk', iWant: 'to record a lien', soThat: 'it is tracked', srsId });
     const tasks = await ds.query(`SELECT * FROM project_tasks WHERE id = ANY($1) ORDER BY id`, [res.createdTaskIds]);
     expect(tasks.map((t: any) => [t.title, t.status, t.assigneeUserId, t.moduleId, t.phaseId, t.priority, t.estimatedHours && Number(t.estimatedHours), t.taskType])).toEqual([
       ['Build it', 'Development', f.users.devA.id, moduleId, phaseId, 'High', 6, 'feature'],

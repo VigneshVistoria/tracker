@@ -84,6 +84,12 @@ export class TeamSettings {
   @Column({ default: false })
   requirementsImport: boolean;
 
+  // [CC-022] dev_story_view (migrations/2026-12-dev-story-view.sql): the
+  // projects where developers see the stories behind their own tasks.
+  // Empty = OFF. See requirements/story-view.ts.
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  devStoryViewProjectIds: number[];
+
   @UpdateDateColumn()
   updatedAt: Date;
 

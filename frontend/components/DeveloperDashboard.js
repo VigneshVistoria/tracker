@@ -5,6 +5,7 @@ import { DashboardHeader } from './dashboard/DashboardParts';
 import issueStyles from '../styles/issues.module.css';
 import { apiFetch } from '../lib/api';
 import DeveloperMyWork from './DeveloperMyWork';
+import MyStoriesLink from './requirements/MyStoriesLink';
 
 const ACTIVE_CARD_STORAGE_KEY = 'dashboardActiveCard';
 
@@ -58,6 +59,8 @@ function LegacyDeveloperDashboard({ user }) {
   return (
     <AppShell>
       <DashboardHeader user={user} summary="Here’s what’s on your plate right now." />
+      {/* [CC-022] the user stories behind my tasks */}
+      <MyStoriesLink style={{ marginBottom: 'var(--space-3)' }} />
 
       {error && <div className={issueStyles.error}>{error}</div>}
 

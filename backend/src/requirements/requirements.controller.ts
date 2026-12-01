@@ -10,11 +10,13 @@ import { RequirementsClientService, SIGNED_DOC_MAX_BYTES, UploadedSrsFile } from
 import { RequirementsTicketsService } from './requirements-tickets.service';
 import { RequirementsEditorService } from './requirements-editor.service';
 import { RequirementsImportService, UploadedImportFile } from './requirements-import.service';
+import { RequirementsStoryViewService } from './requirements-story-view.service';
 import { IMPORT_MAX_BYTES } from './srs-import';
 import {
   ApproveAtRiskDto,
   ClientSignOffDto,
   ImportWorkItemsDto,
+  SaveStoryViewSettingsDto,
   CloseClientItemDto,
   CreateBlockDto,
   CreateClientItemDto,
@@ -62,6 +64,7 @@ export class RequirementsController {
     private tickets: RequirementsTicketsService,
     private editor: RequirementsEditorService,
     private importer: RequirementsImportService,
+    private storyView: RequirementsStoryViewService,
     private usersService: UsersService,
   ) {}
 
@@ -72,6 +75,38 @@ export class RequirementsController {
   @Get('me')
   async forMe(@Req() req: any) {
     return this.requirements.forMe(await this.me(req), req.user.tenantId);
+  }
+
+  // ---- [CC-022] story view (read-only; developers: stories of their own tasks) ----
+
+  @Get('story-view/me')
+  async storyViewMe(@Req() req: any) {
+    return this.storyView.me(await this.me(req), req.user.tenantId);
+  }
+
+  @Get('story-view/mine')
+  async storyViewMine(@Req() req: any) {
+    return this.storyView.mine(await this.me(req), req.user.tenantId);
+  }
+
+  @Get('story-view/stories/:id')
+  async storyViewStory(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.storyView.story(id, await this.me(req), req.user.tenantId);
+  }
+
+  @Get('story-view/tasks/:taskId')
+  async storyViewTask(@Param('taskId', ParseIntPipe) taskId: number, @Req() req: any) {
+    return this.storyView.forTask(taskId, await this.me(req), req.user.tenantId);
+  }
+
+  @Get('story-view/settings')
+  async storyViewSettings(@Req() req: any) {
+    return this.storyView.settings(await this.me(req), req.user.tenantId);
+  }
+
+  @Put('story-view/settings')
+  async saveStoryViewSettings(@Body() dto: SaveStoryViewSettingsDto, @Req() req: any) {
+    return this.storyView.saveSettings(dto.projectIds, await this.me(req), req.user.tenantId);
   }
 
   // ---- work-item import from Excel (Program Manager only) ----

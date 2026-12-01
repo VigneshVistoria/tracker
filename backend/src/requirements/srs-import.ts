@@ -322,7 +322,8 @@ export function splitLines(text: string): string[] {
 export function storyParts(description: string): { asA: string | null; iWant: string | null; soThat: string | null } {
   const d = clean(description);
   if (!d) return { asA: null, iWant: null, soThat: null };
-  const m = /^as an?\s+([\s\S]+?),?\s+I\s+(?:want|need|can|would like)(?:\s+to)?\s+([\s\S]+?)(?:,?\s+so\s+that\s+([\s\S]+?))?\.?$/i.exec(d);
+  // "I want to X" keeps "to X" (as the Lien stories store it).
+  const m = /^as an?\s+([\s\S]+?),?\s+I\s+(?:want|need|can|would like)\s+([\s\S]+?)(?:,?\s+so\s+that\s+([\s\S]+?))?\.?$/i.exec(d);
   if (m) return { asA: m[1].trim(), iWant: m[2].trim(), soThat: m[3] ? m[3].trim() : null };
   return { asA: null, iWant: d, soThat: null };
 }

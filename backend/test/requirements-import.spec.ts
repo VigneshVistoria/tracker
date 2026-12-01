@@ -46,7 +46,7 @@ describe('Requirements import planner', () => {
     expect(p.issues.filter((i) => i.severity === 'error')).toEqual([]);
     expect(p.epics).toEqual([expect.objectContaining({ extId: 'EP-1', action: 'create', code: 'EP-1', srsSection: 'SRS 4.1' })]);
     const s = p.stories[0];
-    expect(s).toMatchObject({ extId: 'US-1', action: 'create', code: 'US-1', asA: 'clerk', iWant: 'record a lien', soThat: 'it is tracked' });
+    expect(s).toMatchObject({ extId: 'US-1', action: 'create', code: 'US-1', asA: 'clerk', iWant: 'to record a lien', soThat: 'it is tracked' });
     expect(s.criteria.map((c) => c.text)).toEqual(['Lien saved', 'Deed locked']);
     // LN-01 from the story row, LN-02 from the task row; TRK-500 linked (existing task, not copied).
     expect(s.addRequirementIds.sort()).toEqual([101, 102]);
@@ -131,7 +131,7 @@ describe('Requirements import planner', () => {
           epicId: 10,
           title: 'Record a lien',
           asA: 'clerk',
-          iWant: 'record a lien',
+          iWant: 'to record a lien',
           soThat: 'it is tracked',
           status: 'approved',
           deleted: false,
@@ -163,7 +163,7 @@ describe('Requirements import planner', () => {
   it('a story moved to a NEW epic counts as an update', () => {
     const c = ctx({
       keys: [{ kind: 'story', externalId: 'US-1', entityId: 20 }],
-      stories: [{ id: 20, code: 'US-1', epicId: 99, title: 'Record a lien', asA: 'clerk', iWant: 'record a lien', soThat: 'it is tracked', status: 'draft', deleted: false, criteria: [{ id: 1, position: 1, text: 'Lien saved', result: 'not_run' }, { id: 2, position: 2, text: 'Deed locked', result: 'not_run' }], requirementIds: [101], tickets: [{ taskId: 500, kind: 'dev' }] }],
+      stories: [{ id: 20, code: 'US-1', epicId: 99, title: 'Record a lien', asA: 'clerk', iWant: 'to record a lien', soThat: 'it is tracked', status: 'draft', deleted: false, criteria: [{ id: 1, position: 1, text: 'Lien saved', result: 'not_run' }, { id: 2, position: 2, text: 'Deed locked', result: 'not_run' }], requirementIds: [101], tickets: [{ taskId: 500, kind: 'dev' }] }],
     });
     expect(planImport([sheet(BASE.slice(0, 2))], c).stories[0].action).toBe('update');
   });

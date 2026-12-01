@@ -472,3 +472,12 @@ export class ImportWorkItemsDto {
   @MaxLength(20000)
   assignees?: string;
 }
+
+// [CC-022] dev_story_view: the projects it is on for.
+export class SaveStoryViewSettingsDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  projectIds: number[];
+}

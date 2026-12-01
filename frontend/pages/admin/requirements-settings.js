@@ -129,6 +129,67 @@ export default function RequirementsSettingsPage() {
           </div>
         </div>
       )}
+      {saved !== null && <StoryViewSettings />}
     </AppShell>
+  );
+}
+
+// [CC-022] dev_story_view: per project, developers see the user stories
+// behind their own tasks (task page "What to build", My stories). Read-only
+// for them. Needs Requirements on. Audited.
+function StoryViewSettings() {
+  const { showToast } = useToast();
+  const [data, setData] = useState(null);
+  const [chosen, setChosen] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    apiFetch('/requirements/story-view/settings')
+      .then((d) => {
+        setData(d);
+        setChosen(d.projectIds);
+      })
+      .catch((err) => setError(err.message));
+  }, []);
+  const toggle = (id) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  const changed = data && (chosen.length !== data.projectIds.length || chosen.some((id) => !data.projectIds.includes(id)));
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const d = await apiFetch('/requirements/story-view/settings', { method: 'PUT', body: JSON.stringify({ projectIds: chosen }) });
+      setData(d);
+      setChosen(d.projectIds);
+      showToast('Story view for developers saved', 'success');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.card} style={{ marginTop: 'var(--space-4)' }}>
+      {error && <div className={styles.error} role="alert">{error}</div>}
+      {data && (
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className={styles.cardTitle}>Story view for developers (dev_story_view)</legend>
+          <p className={styles.helpText} style={{ marginTop: 0 }}>
+            Developers on these projects see, read-only, the user story behind each of their tasks: a &quot;What to build&quot; card on the task page and &quot;My stories&quot; on My work.
+            They never get the Requirements area, edits or Pass/Fail.
+          </p>
+          {data.projects.map((p) => (
+            <label key={p.id} className={styles.checkboxRow}>
+              <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} disabled={busy} />
+              {p.name}
+            </label>
+          ))}
+          <div style={{ marginTop: 'var(--space-4)' }}>
+            <button type="button" className={`${styles.button} ${styles.buttonAccent}`} disabled={!changed || busy} onClick={save}>
+              {busy ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </fieldset>
+      )}
+    </div>
   );
 }

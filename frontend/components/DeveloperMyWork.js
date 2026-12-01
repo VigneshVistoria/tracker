@@ -3,6 +3,7 @@ import Link from 'next/link';
 import AppShell from './AppShell';
 import { DashboardHeader } from './dashboard/DashboardParts';
 import LoadingState from './ui/LoadingState';
+import MyStoriesLink from './requirements/MyStoriesLink';
 import styles from '../styles/myWork.module.css';
 import { apiFetch } from '../lib/api';
 import { todayISO } from '../lib/developerTaskStats';
@@ -150,6 +151,8 @@ export default function DeveloperMyWork({ user }) {
 
       <section className={styles.wrap} aria-labelledby="my-work-heading">
         <h2 id="my-work-heading" className={styles.heading}>My work</h2>
+        {/* [CC-022] the user stories behind my tasks */}
+        <MyStoriesLink style={{ marginBottom: 'var(--ds-space-3)' }} />
 
         {/* This week's weekly report, until it is submitted (2026-11-24). */}
         {reminder && (

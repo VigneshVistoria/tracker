@@ -48,6 +48,7 @@ import DueDateCommitmentPanel from '../../components/DueDateCommitmentPanel';
 import TaskFlagsPanel from '../../components/TaskFlagsPanel';
 import TaskActivityPanel from '../../components/TaskActivityPanel';
 import TaskRequestsPanel from '../../components/TaskRequestsPanel';
+import TaskStories from '../../components/requirements/StoryWhatToBuild';
 import DependencyNeedByModal from '../../components/DependencyNeedByModal';
 import DependencyTicketReasonModal from '../../components/DependencyTicketReasonModal';
 import { DependencyFilePicker, DependencyResolveModal, DependencyTicketFiles } from '../../components/DependencyAttachments';
@@ -4017,6 +4018,9 @@ export default function TaskDetailPage() {
       {TASK_PAGE_V2 && actionCards}
       {/* An empty Dependency Tickets card stays further down - nothing open to act on. */}
       {TASK_PAGE_V2 && tickets.length > 0 && dependencyCard}
+
+      {/* [CC-022] "What to build": the user story behind this task (switch dev_story_view). */}
+      <TaskStories taskId={task.id} />
 
       <div className={styles.card} style={{ marginBottom: 'var(--space-4)' }}>
         {task.isDefect && (

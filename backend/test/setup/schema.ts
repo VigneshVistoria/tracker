@@ -250,6 +250,8 @@ const REQUIREMENTS_S3_MIGRATION = path.resolve(__dirname, '../../migrations/2026
 // Work-item import (2026-12-01): srs_imports, srs_import_keys and
 // team_settings."requirementsImport", from the real migration.
 const REQUIREMENTS_IMPORT_MIGRATION = path.resolve(__dirname, '../../migrations/2026-12-requirements-import.sql');
+// [CC-022] team_settings."devStoryViewProjectIds", from the real migration.
+const DEV_STORY_VIEW_MIGRATION = path.resolve(__dirname, '../../migrations/2026-12-dev-story-view.sql');
 const REQUIREMENTS_TABLES = ['srs_imports', 'srs_import_keys', 'srs_documents', 'srs_requirements', 'srs_epics', 'srs_stories', 'srs_story_requirements', 'srs_criteria', 'srs_criterion_results', 'srs_story_tickets', 'srs_ticket_criteria', 'srs_client_items', 'srs_client_item_stories', 'srs_sections', 'srs_blocks', 'srs_comments', 'srs_edit_history'];
 
 function entityFiles(dir: string): string[] {
@@ -384,6 +386,7 @@ export async function buildTestSchema() {
   await base.query(fs.readFileSync(REQUIREMENTS_S2_MIGRATION, 'utf8'));
   await base.query(fs.readFileSync(REQUIREMENTS_S3_MIGRATION, 'utf8'));
   await base.query(fs.readFileSync(REQUIREMENTS_IMPORT_MIGRATION, 'utf8'));
+  await base.query(fs.readFileSync(DEV_STORY_VIEW_MIGRATION, 'utf8'));
   for (const [table, cols] of Object.entries(DEPENDENCY_TASKS_COLUMNS)) {
     await base.query(`ALTER TABLE "${table}" ${cols.map((c) => `DROP COLUMN "${c}"`).join(', ')}`);
   }

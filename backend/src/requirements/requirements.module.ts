@@ -30,6 +30,7 @@ import { RequirementsClientService } from './requirements-client.service';
 import { RequirementsTicketsService } from './requirements-tickets.service';
 import { RequirementsEditorService } from './requirements-editor.service';
 import { RequirementsImportService } from './requirements-import.service';
+import { RequirementsStoryViewService } from './requirements-story-view.service';
 import { RequirementsController } from './requirements.controller';
 
 export const REQUIREMENTS_ENTITIES = [SrsDocument, SrsRequirement, SrsEpic, SrsStory, SrsStoryRequirement, SrsCriterion, SrsCriterionResult, SrsStoryTicket, SrsTicketCriterion, SrsClientItem, SrsClientItemStory, SrsSection, SrsBlock, SrsComment, SrsEditHistory, SrsImport, SrsImportKey];
@@ -40,6 +41,6 @@ export const REQUIREMENTS_ENTITIES = [SrsDocument, SrsRequirement, SrsEpic, SrsS
   controllers: [RequirementsController],
   // BaScopeGuard is app-wide (APP_GUARD): a Business Analyst may only use
   // Requirements (see common/ba-scope.guard.ts). No effect on other roles.
-  providers: [RequirementsService, RequirementsEditService, RequirementsClientService, RequirementsTicketsService, RequirementsEditorService, RequirementsImportService, { provide: APP_GUARD, useClass: BaScopeGuard }],
+  providers: [RequirementsService, RequirementsEditService, RequirementsClientService, RequirementsTicketsService, RequirementsEditorService, RequirementsImportService, RequirementsStoryViewService, { provide: APP_GUARD, useClass: BaScopeGuard }],
 })
 export class RequirementsModule {}
