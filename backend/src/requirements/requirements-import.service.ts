@@ -85,7 +85,7 @@ export class RequirementsImportService {
         entityType: 'SrsImport',
         details: {},
       });
-      throw new ForbiddenException('Only a Program Manager can import work items.');
+      throw new ForbiddenException('Only a Program Manager, Admin or Business Analyst can import work items.');
     }
   }
 
@@ -93,14 +93,19 @@ export class RequirementsImportService {
   // phases.
   async options(user: User, tenantId: number) {
     await this.assertImporter(user, tenantId);
-    const projects = await this.dataSource.query(`SELECT id, name, "performanceTrackingEnabled" AS "trackingOn" FROM projects WHERE "tenantId" = $1 ORDER BY name`, [tenantId]);
-    const srs = await this.dataSource.query(
+    // [CC-021b] a BA sees only the projects they are on.
+    const visible = await this.requirements.visibleProjectIds(user);
+    const projects = (await this.dataSource.query(`SELECT id, name, "performanceTrackingEnabled" AS "trackingOn" FROM projects WHERE "tenantId" = $1 ORDER BY name`, [tenantId])).filter(
+      (p: any) => !visible || visible.includes(p.id),
+    );
+    const srsAll = await this.dataSource.query(
       `SELECT d.id, d.name, d.version, d.status, d."projectId", p.name AS "projectName", p."performanceTrackingEnabled" AS "trackingOn"
          FROM srs_documents d JOIN projects p ON p.id = d."projectId"
         WHERE d."tenantId" = $1 AND d."deletedAt" IS NULL ORDER BY p.name, d.name, d.version`,
       [tenantId],
     );
     const projectIds = projects.map((p: any) => p.id);
+    const srs = srsAll.filter((s: any) => projectIds.includes(s.projectId));
     const modules = projectIds.length
       ? await this.dataSource.query(`SELECT id, name, "projectId" FROM modules WHERE "tenantId" = $1 AND "projectId" = ANY($2) AND "isActive" = true ORDER BY name`, [tenantId, projectIds])
       : [];
@@ -146,7 +151,10 @@ export class RequirementsImportService {
 
   // Project, SRS (existing, or a new one to create), module and phase - all
   // in this tenant; module/phase active and in the project.
-  private async target(em: EntityManager, dto: ImportWorkItemsDto, tenantId: number, lock: boolean) {
+  private async target(em: EntityManager, dto: ImportWorkItemsDto, tenantId: number, lock: boolean, user: User) {
+    // [CC-021b] a BA only into projects they are on: anything else "not found".
+    const visible = await this.requirements.visibleProjectIds(user);
+    if (visible && !visible.includes(Number(dto.projectId))) throw new NotFoundException('Project not found.');
     const [project] = await em.query(`SELECT id, name, "performanceTrackingEnabled" AS "trackingOn" FROM projects WHERE id = $1 AND "tenantId" = $2`, [dto.projectId, tenantId]);
     if (!project) throw new NotFoundException('Project not found.');
     let srs: any;
@@ -227,10 +235,10 @@ export class RequirementsImportService {
     };
   }
 
-  private async plan(em: EntityManager, dto: ImportWorkItemsDto, file: UploadedImportFile | undefined, tenantId: number, lock: boolean) {
+  private async plan(em: EntityManager, dto: ImportWorkItemsDto, file: UploadedImportFile | undefined, tenantId: number, lock: boolean, user: User) {
     this.checkFile(file);
     const choices = this.parseChoices(dto.assignees);
-    const t = await this.target(em, dto, tenantId, lock);
+    const t = await this.target(em, dto, tenantId, lock, user);
     const sheets = await readWorkbook(file!.buffer);
     const ctx = await this.context(em, t.srs, tenantId, choices);
     return { ...t, plan: planImport(sheets, ctx), ctx };
@@ -299,7 +307,7 @@ export class RequirementsImportService {
 
   async preview(dto: ImportWorkItemsDto, file: UploadedImportFile | undefined, user: User, tenantId: number) {
     await this.assertImporter(user, tenantId);
-    const t = await this.plan(this.dataSource.manager, dto, file, tenantId, false);
+    const t = await this.plan(this.dataSource.manager, dto, file, tenantId, false, user);
     return this.view(t, file!.originalname);
   }
 
@@ -309,7 +317,7 @@ export class RequirementsImportService {
     return this.dataSource.transaction(async (em) => {
       // The SRS row is locked for the whole import: two imports into the
       // same SRS run one after the other, each seeing the other's keys.
-      const t = await this.plan(em, dto, file, tenantId, true);
+      const t = await this.plan(em, dto, file, tenantId, true, user);
       const { plan, srs, module, phase } = t;
       if (plan.counts.errors > 0) {
         throw new BadRequestException({ message: `The file has ${plan.counts.errors} error${plan.counts.errors === 1 ? '' : 's'} - nothing was imported. Run the preview and fix them first.`, preview: this.view(t, file!.originalname) });

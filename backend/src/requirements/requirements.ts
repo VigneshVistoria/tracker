@@ -70,10 +70,11 @@ export const REQUIREMENTS_AUDIT = {
   WORK_ITEMS_IMPORT_BLOCKED: 'requirements_work_items_import_blocked',
 } as const;
 
-// Work-item import from Excel (2026-12-01, decided by the user): Program
-// Manager only - Admin and everyone else are refused (and the attempt is
-// audited), same as the Tasks bulk import. Behind "requirementsImport".
-export const REQUIREMENTS_IMPORT_ROLES: UserRole[] = [UserRole.PROGRAM_MANAGER];
+// Work-item import from Excel (2026-12-01; [CC-021b] widened by the user to
+// BA and Admin): PM, Admin, BA - everyone else is refused (and the attempt
+// is audited). BA only into projects they are on (same as viewing
+// Requirements); PM and Admin any project. Behind "requirementsImport".
+export const REQUIREMENTS_IMPORT_ROLES: UserRole[] = [UserRole.PROGRAM_MANAGER, UserRole.ADMIN, UserRole.BA];
 export function canImportWorkItems(role: UserRole): boolean {
   return REQUIREMENTS_IMPORT_ROLES.includes(role);
 }

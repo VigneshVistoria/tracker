@@ -13,8 +13,9 @@ import { redirectToSignIn } from '../../lib/session';
 import { formatDateTimeEAT } from '../../lib/formatDate';
 import { actionLabel, choicesPayload, countText, fileProblem, issueWhere, unresolvedNames } from '../../lib/srsImport';
 
-// Requirements work-item import from Excel (2026-12-01). Program Manager
-// only, behind the "requirementsImport" switch (Requirements Settings).
+// Requirements work-item import from Excel (2026-12-01). Program Manager,
+// Admin and BA ([CC-021b]; a BA only their own projects), behind the
+// "requirementsImport" switch (Requirements Settings).
 // Choose the SRS (project), the Module and Phase the new Tracker tasks go
 // into, upload the .xlsx, see the preview (a dry run: nothing is saved),
 // pick people for names that did not match, then Import - all or nothing.

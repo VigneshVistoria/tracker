@@ -101,6 +101,11 @@ export interface MetricTask {
   // An assignment that starts on or after it is judged on the assignee's
   // own commitment - see "Date set on time" below.
   trackingSince?: Date | null;
+  // [CC-021b] Created by the Requirements work-item import (srs_import_keys,
+  // kind 'task'). Its assignment at creation is the PM's bulk import, not a
+  // hand-over to the developer, so it is not judged for "Date set on time"
+  // (D2). A later (re)assignment is judged as usual.
+  importCreated?: boolean;
 }
 
 export interface MetricEvent {
@@ -242,6 +247,8 @@ interface Spell {
   start: Date;
   end: Date | null;
   reconstructed: boolean;
+  // [CC-021b] the creation-time assignment of an import-created task.
+  fromImport?: boolean;
 }
 
 const t = (d: Date) => d.getTime();
@@ -287,7 +294,7 @@ export function computePerformanceMetrics(input: MetricsInput): MetricsResult {
     // imported) is taken as assigned to its current assignee at creation.
     const spells: Spell[] = [];
     if (assignmentEvents.length === 0) {
-      if (task.assigneeUserId != null) spells.push({ userId: task.assigneeUserId, start: task.createdAt, end: null, reconstructed: true });
+      if (task.assigneeUserId != null) spells.push({ userId: task.assigneeUserId, start: task.createdAt, end: null, reconstructed: true, fromImport: !!task.importCreated });
     } else {
       assignmentEvents.forEach((e, i) => {
         if (e.kind !== 'assigned' || e.assigneeUserId == null) return;
@@ -313,6 +320,8 @@ export function computePerformanceMetrics(input: MetricsInput): MetricsResult {
     // --- 1. Date set on time ---
     if (!noDueHistory) {
       for (const spell of spells) {
+        // [CC-021b] a work-item import's assignment is not judged.
+        if (spell.fromImport) continue;
         const { dueBy, deadline } = commitmentDeadline(spell.start, settings.dueDateWorkingDays, cal);
         if (dueBy < window.from || dueBy > window.to) continue;
         const base = { taskId: task.id, title: task.title, assignedAt: spell.start, dueBy, reconstructed: spell.reconstructed };

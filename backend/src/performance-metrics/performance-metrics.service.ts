@@ -254,6 +254,14 @@ export class PerformanceMetricsService {
     );
     const trackingSince = new Map(trackedRows.filter((r) => r.since).map((r) => [r.id, new Date(r.since!)]));
     const starters = await this.dueChangeStarters(tenantId, events.filter((e) => e.kind === 'due_changed').map((e) => e.auditLogId));
+    // [CC-021b] tasks created by the Requirements work-item import.
+    const importCreated = new Set<number>(
+      taskIds.length
+        ? (
+            await this.eventsRepository.query(`SELECT "entityId" FROM "srs_import_keys" WHERE "tenantId" = $1 AND kind = 'task' AND "entityId" = ANY($2)`, [tenantId, taskIds])
+          ).map((r: { entityId: number }) => Number(r.entityId))
+        : [],
+    );
 
     const result = computePerformanceMetrics({
       now,
@@ -270,6 +278,7 @@ export class PerformanceMetricsService {
         dueDate: x.dueDate ?? null,
         completedAt: x.completedAt ?? null,
         trackingSince: trackingSince.get(x.projectId) ?? null,
+        importCreated: importCreated.has(x.id),
       })),
       events: events.map((e) => ({
         taskId: e.taskId,

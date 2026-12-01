@@ -54,7 +54,7 @@ export default function RequirementsSettingsPage() {
     const ok = await confirmAction(!treeChanged ? {
       title: importOn ? 'Switch work-item import on?' : 'Switch work-item import off?',
       message: importOn
-        ? 'Program Managers get an Import tab under Requirements: upload an Excel work-item tree, preview it, then import epics, stories, decisions and real Tracker tasks. Admin and everyone else cannot import.'
+        ? 'Program Managers, Admins and Business Analysts get an Import tab under Requirements (a BA only for the projects they are on): upload an Excel work-item tree, preview it, then import epics, stories, decisions and real Tracker tasks. Everyone else cannot import.'
         : 'The Import tab disappears. Nothing that was imported is removed.',
       confirmLabel: importOn ? 'Switch on' : 'Switch off',
     } : {
@@ -119,7 +119,7 @@ export default function RequirementsSettingsPage() {
             </label>
             <label className={styles.checkboxRow}>
               <input type="radio" name="requirements-import" checked={importOn} onChange={() => setImportOn(true)} disabled={busy} />
-              On - Program Managers can import (needs Requirements on)
+              On - Program Managers, Admins and BAs can import (needs Requirements on)
             </label>
           </fieldset>
           <div style={{ marginTop: 'var(--space-4)' }}>

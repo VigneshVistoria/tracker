@@ -221,6 +221,18 @@ describe('computePerformanceMetrics', () => {
       );
       expect(dev(r).onTime.items[0]).toMatchObject({ outcome: 'on_time', reconstructed: true });
     });
+
+    // [CC-021b] a Requirements work-item import is the PM's bulk load, not a
+    // hand-over: its creation-time assignment is not judged (D2) - tracked
+    // project, no date ever set, deadline passed, still nothing counted.
+    it('a task created by the work-item import is not judged for its creation-time assignment', () => {
+      const tracked = { createdAt: at('2026-10-26T09:00:00+03:00'), dueDate: null, trackingSince: at('2026-10-01T00:00:00+03:00') };
+      expect(dev(run([task(1, tracked)], [])).onTime.items.map((i) => i.outcome)).toEqual(['not_set']);
+      expect(dev(run([task(1, { ...tracked, importCreated: true })], [])).onTime.items).toEqual([]);
+      // Reassigned afterwards (a real hand-over): judged as usual.
+      const later = [ev(1, 'assigned', '2026-10-27T09:00:00+03:00', { assigneeUserId: DEV2 })];
+      expect(dev(run([task(1, { ...tracked, importCreated: true, assigneeUserId: DEV2 })], later), DEV2).onTime.items.map((i) => i.outcome)).toEqual(['not_set']);
+    });
   });
 
   // 2026-10-28: Performance Tracking ON - judged on the assignee's own

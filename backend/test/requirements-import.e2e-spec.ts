@@ -8,6 +8,7 @@ import { createTestApp } from './setup/test-app';
 import { seedFixtures, Fixtures, FixtureUser } from './setup/fixtures';
 import { addTask, addUser, seedRequirements } from './setup/requirements';
 import { REQUIREMENTS_AUDIT } from '../src/requirements/requirements';
+import { PerformanceMetricsService } from '../src/performance-metrics/performance-metrics.service';
 
 // Requirements work-item import from Excel (2026-12-01): switch, PM-only,
 // preview writes nothing, import is all-or-nothing into the existing srs_*
@@ -41,6 +42,7 @@ describe('Requirements work-item import (e2e)', () => {
   let phaseId: number;
   let existingTask: number;
   let emmanuel: FixtureUser;
+  let ba: FixtureUser;
   let file: Buffer;
 
   const auth = (u: FixtureUser) => ({ Authorization: `Bearer ${tokenFor(u)}` });
@@ -79,6 +81,7 @@ describe('Requirements work-item import (e2e)', () => {
     await ds.query(`TRUNCATE team_settings, audit_logs, project_tasks RESTART IDENTITY CASCADE`);
     srsId = await seedRequirements(ds, f);
     emmanuel = await addUser(ds, f, 'emmanuel', 'developer', [f.projects.pLms]);
+    ba = await addUser(ds, f, 'ba', 'ba', [f.projects.pLms]);
     await ds.query(`UPDATE users SET "fullName" = 'Emmanuel Joseph' WHERE id = $1`, [emmanuel.id]);
     existingTask = await addTask(ds, f, f.projects.pLms, 'Already in Tracker');
     [{ id: moduleId }] = await ds.query(`SELECT id FROM modules WHERE "projectId" = $1 ORDER BY id LIMIT 1`, [f.projects.pLms]);
@@ -106,18 +109,26 @@ describe('Requirements work-item import (e2e)', () => {
     await http().get('/requirements/import/options').set(auth(f.users.pm)).expect(404);
   });
 
-  it('switch ON: Program Manager only - Admin, Executive, QA, Developer get 403 (audited)', async () => {
+  it('switch ON: PM, Admin and BA ([CC-021b]); Executive, QA, Developer get 403 (audited); BA only own projects', async () => {
     await setSwitches(true, true);
-    expect((await http().get('/requirements/me').set(auth(f.users.pm)).expect(200)).body.canImport).toBe(true);
-    expect((await http().get('/requirements/me').set(auth(f.users.admin)).expect(200)).body.canImport).toBe(false);
+    for (const u of [f.users.pm, f.users.admin, ba]) expect((await http().get('/requirements/me').set(auth(u)).expect(200)).body.canImport).toBe(true);
     await ds.query(`DELETE FROM audit_logs`);
-    for (const u of [f.users.admin, f.users.exec, f.users.qaB, f.users.devA]) {
+    for (const u of [f.users.exec, f.users.qaB, f.users.devA]) {
+      expect((await http().get('/requirements/me').set(auth(u)).expect(200)).body.canImport).toBe(false);
       await http().get('/requirements/import/options').set(auth(u)).expect(403);
       await preview(u, file).expect(403);
       await run(u, file).expect(403);
     }
     const blocked = await ds.query(`SELECT "userId" FROM audit_logs WHERE action = $1`, [REQUIREMENTS_AUDIT.WORK_ITEMS_IMPORT_BLOCKED]);
-    expect(blocked).toHaveLength(12);
+    expect(blocked).toHaveLength(9);
+    // Admin: every project. BA (on LMS only): LMS only; another project is "not found".
+    expect((await http().get('/requirements/import/options').set(auth(f.users.admin)).expect(200)).body.projects.length).toBeGreaterThan(1);
+    const baOpts = (await http().get('/requirements/import/options').set(auth(ba)).expect(200)).body;
+    expect(baOpts.projects.map((p: any) => p.id)).toEqual([f.projects.pLms]);
+    expect(baOpts.srs.map((s: any) => s.id)).toEqual([srsId]);
+    await preview(ba, file).expect(201);
+    const [mA] = await ds.query(`SELECT id FROM modules WHERE "projectId" = $1 AND "isActive" = true LIMIT 1`, [f.projects.pA]);
+    await http().post('/requirements/import/preview').set(auth(ba)).field('projectId', String(f.projects.pA)).field('moduleId', String(mA.id)).field('phaseId', String(phaseId)).attach('file', file, 'x.xlsx').expect(404);
     const opts = (await http().get('/requirements/import/options').set(auth(f.users.pm)).expect(200)).body;
     expect(opts.srs).toEqual([expect.objectContaining({ id: srsId, projectId: f.projects.pLms, locked: false, lastImport: null })]);
     expect(opts.modules.map((m: any) => m.id)).toContain(moduleId);
@@ -191,6 +202,25 @@ describe('Requirements work-item import (e2e)', () => {
     expect(a.userId).toBe(f.users.pm.id);
     expect(a.entityId).toBe(res.importId);
     expect(JSON.parse(a.details)).toMatchObject({ srsId, fileName: 'Work_Item_Tree_Import_v5.xlsx', createdTaskIds: res.createdTaskIds });
+  });
+
+  // [CC-021b] the import's assignment is not judged for "Date set on time"
+  // (D2): no item for an imported task; the same task without its import key
+  // (a normal task) would get one.
+  it('D2: imported tasks are not judged for their creation-time assignment', async () => {
+    await ds.query(`UPDATE projects SET "performanceTrackingSince" = now() - interval '30 days' WHERE id = $1`, [f.projects.pLms]);
+    const report = () => app.get(PerformanceMetricsService).computeReport(f.tenants.t1, { projectId: f.projects.pLms, now: new Date(Date.now() + 7 * 86_400_000) });
+    const items = async () => (await report()).people.flatMap((p) => p.onTime.items).map((i) => i.taskId);
+    const [key] = await ds.query(`SELECT * FROM srs_import_keys WHERE kind = 'task' AND "externalId" = 'TK-1'`);
+    expect(await items()).not.toContain(key.entityId);
+    await ds.query(`DELETE FROM srs_import_keys WHERE id = $1`, [key.id]);
+    try {
+      expect(await items()).toContain(key.entityId);
+    } finally {
+      await ds.query(`INSERT INTO srs_import_keys (id, "tenantId", "srsId", kind, "externalId", "entityId", "firstImportId", "lastImportId") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
+        key.id, key.tenantId, key.srsId, key.kind, key.externalId, key.entityId, key.firstImportId, key.lastImportId,
+      ]);
+    }
   });
 
   it('re-upload: updates by ID, no duplicates, imported tasks not changed', async () => {

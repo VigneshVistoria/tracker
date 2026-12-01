@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import styles from '../../styles/issues.module.css';
 import { apiFetch } from '../../lib/api';
 
-// "Import" tab (2026-12-01): only for a Program Manager while the
+// "Import" tab (2026-12-01): PM, Admin or BA ([CC-021b]) while the
 // requirementsImport switch is on. Asked once per page load.
 let canImportOnce = null;
 function loadCanImport() {
