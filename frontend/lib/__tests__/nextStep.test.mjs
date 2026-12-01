@@ -20,4 +20,8 @@ test('label for the assignee vs PM / Admin', () => {
   assert.equal(boxLabel({ viewer: 'assignee', assigneeName: 'Wasay' }), 'Your next step');
   assert.equal(boxLabel({ viewer: 'manager', assigneeName: 'Wasay' }), "Developer's next step (what Wasay sees)");
   assert.equal(boxLabel({ viewer: 'manager' }), "Developer's next step (what the assignee sees)");
+  assert.equal(boxLabel({ viewer: 'manager', subject: 'designer', assigneeName: 'Asha' }), "Designer's next step (what Asha sees)");
+  assert.equal(boxLabel({ viewer: 'manager', subject: 'qa', assigneeName: 'Bhavani' }), "QA's next step (what Bhavani sees)");
+  assert.equal(boxLabel({ viewer: 'manager', subject: 'qa', assigneeName: null }), "QA's next step (what QA sees)");
+  assert.equal(boxLabel({ viewer: 'assignee', subject: 'qa' }), 'Your next step');
 });

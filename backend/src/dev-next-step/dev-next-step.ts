@@ -70,7 +70,20 @@ export function nextStep(i: NextStepInput): NextStep | null {
   if (s === 'Hold') return { title: 'On hold – wait for the PM', detail: 'The PM will tell you when to continue.', tone: 'wait', current: 3 };
   if (s === 'Escalated' || s === 'Disputed') return { title: 'With the PM – nothing to do now', detail: null, tone: 'wait', current: 3 };
 
-  // In progress (Development or any working status).
+  const busy = inProgressStep(i);
+  if (busy) return busy;
+  const n = i.criteriaCount;
+  return {
+    title: n ? `Self-test the ${plural(n, 'point')} in "Done when", then Send to QA` : 'Self-test your work, then Send to QA',
+    detail: null,
+    tone: 'action',
+    current: 3,
+  };
+}
+
+// In progress (Development or any working status): due date, then the
+// first open dependency, then a progress note. Null = none of these.
+function inProgressStep(i: NextStepInput): NextStep | null {
   if (!i.dueDate) return { title: 'Set your due date (by end of next working day)', detail: null, tone: 'action', current: 2 };
   if (i.waiting) {
     return {
@@ -83,12 +96,66 @@ export function nextStep(i: NextStepInput): NextStep | null {
   if (i.daysSinceUpdate !== null && i.daysSinceUpdate >= i.freshWorkingDays) {
     return { title: 'Add a progress note', detail: `No update for ${plural(i.daysSinceUpdate, 'working day')}.`, tone: 'action', current: 3 };
   }
-  const n = i.criteriaCount;
+  return null;
+}
+
+// ---- [CC-024] Designer: share the final design, get it linked to its
+// story, then change requests go via the PM. A design task = a task whose
+// assignee is a Designer (as for design handovers).
+export const DESIGN_STEPS = ['Assigned', 'Due date', 'Design', 'Share final design', 'Linked to story', 'Changes via PM'] as const;
+
+export interface DesignStepInput extends NextStepInput {
+  storyCodes: string[]; // user stories this task is linked to (US-xx)
+  handover: 'none' | 'pending' | 'accepted'; // latest "Hand over to development"
+}
+
+export function designStep(i: DesignStepInput): NextStep | null {
+  const s = i.status;
+  if (s === 'Junk') return null;
+  const codes = i.storyCodes.join(', ');
+  const shared = i.handover === 'accepted' || i.stage === 'production' || s === PASSED_STATUS || s === 'Closed' || RELEASED_STATUSES.includes(s);
+  if (shared) {
+    if (!i.storyCodes.length) return { title: 'Get the design linked to its story', detail: 'Ask the PM or BA to link this task to its user story.', tone: 'action', current: 5 };
+    return { title: 'Change requests go via PM', detail: `The final design is linked to ${codes}. Any change to it comes as a request from the PM.`, tone: 'done', current: 6 };
+  }
+  if (i.handover === 'pending') return { title: 'Waiting for the developer to accept your design', detail: null, tone: 'wait', current: 4 };
+  if (FIX_STATUSES.includes(s)) {
+    const who = s === 'PM Feedback' ? "the PM's" : "QA's";
+    return { title: `Read ${who} reason, fix, share again`, detail: i.reason ? `Reason: ${i.reason}` : null, tone: 'problem', current: 3 };
+  }
+  if (WITH_QA_STATUSES.includes(s)) return { title: 'QA is checking – nothing to do', detail: null, tone: 'wait', current: 4 };
+  if (PEER_STATUSES.includes(s)) return { title: 'Your peer reviewer is checking – nothing to do', detail: null, tone: 'wait', current: 4 };
+  if (s === 'Pending PM Review') return { title: 'The PM is checking – nothing to do', detail: null, tone: 'wait', current: 4 };
+  if (s === 'Hold') return { title: 'On hold – wait for the PM', detail: 'The PM will tell you when to continue.', tone: 'wait', current: 3 };
+  if (s === 'Escalated' || s === 'Disputed') return { title: 'With the PM – nothing to do now', detail: null, tone: 'wait', current: 3 };
+  const busy = inProgressStep(i);
+  if (busy) return busy;
   return {
-    title: n ? `Self-test the ${plural(n, 'point')} in "Done when", then Send to QA` : 'Self-test your work, then Send to QA',
-    detail: null,
+    title: codes ? `Share final design for ${codes}` : 'Share the final design',
+    detail: 'Attach the final design and use "Hand over to development".',
     tone: 'action',
-    current: 3,
+    current: 4,
+  };
+}
+
+// ---- [CC-024] QA, while the task is with QA (Feedback / Re-Feedback /
+// Returned to QA): test the "Done when" points, then Pass or Fail; a
+// reminder once it has waited QA_REMINDER_WORKING_DAYS working days.
+export const QA_REMINDER_WORKING_DAYS = 2;
+
+export interface QaStepInput {
+  criteriaCount: number | null;
+  waitingWorkingDays: number; // since it was sent to QA
+}
+
+export function qaStep(i: QaStepInput): NextStep {
+  const n = i.criteriaCount;
+  const late = i.waitingWorkingDays >= QA_REMINDER_WORKING_DAYS;
+  return {
+    title: n ? `Test the ${plural(n, 'point')} in "Done when", then Pass or Fail` : 'Test the task, then Pass or Fail',
+    detail: late ? `Reminder: waiting for QA for ${plural(i.waitingWorkingDays, 'working day')}.` : null,
+    tone: late ? 'problem' : 'action',
+    current: 5,
   };
 }
 

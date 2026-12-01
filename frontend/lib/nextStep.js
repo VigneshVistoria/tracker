@@ -14,8 +14,11 @@ export function toneLabel(tone) {
   return { action: 'Your move', wait: 'Nothing to do now', problem: 'Needs you', done: 'Finished' }[tone] || '';
 }
 
-// [CC-023b] PM / Admin see the assignee's box, labelled as such.
+// [CC-023b] PM / Admin see the box of whoever has the task, labelled as
+// such; [CC-024] that is the developer, the designer or QA.
 export function boxLabel(data) {
-  if (data && data.viewer === 'manager') return `Developer's next step (what ${data.assigneeName || 'the assignee'} sees)`;
-  return 'Your next step';
+  if (!data || data.viewer !== 'manager') return 'Your next step';
+  const who = { designer: "Designer's", qa: "QA's" }[data.subject] || "Developer's";
+  const name = data.assigneeName || (data.subject === 'qa' ? 'QA' : 'the assignee');
+  return `${who} next step (what ${name} sees)`;
 }

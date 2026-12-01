@@ -3,7 +3,7 @@ import styles from '../styles/nextStep.module.css';
 import { apiFetch } from '../lib/api';
 import { boxLabel, stepStates, toneClass, toneLabel } from '../lib/nextStep';
 
-// [CC-023] "Your next step" at the top of the task page - for the developer
+// [CC-023/024] "Your next step" at the top of the task page - for the developer, designer or QA
 // the task is assigned to, and ([CC-023b]) for PM / Admin as "Developer's
 // next step (what <assignee> sees)", while dev_next_step is on for the
 // project (the backend decides; otherwise nothing shows). Display only.

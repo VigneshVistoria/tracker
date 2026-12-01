@@ -1,4 +1,4 @@
-import { NextStepInput, STEPS, nextStep, stageOf } from '../src/dev-next-step/dev-next-step';
+import { DESIGN_STEPS, DesignStepInput, NextStepInput, STEPS, designStep, nextStep, qaStep, stageOf } from '../src/dev-next-step/dev-next-step';
 
 // [CC-023] "Your next step" rules.
 const base: NextStepInput = { status: 'Development', dueDate: '2026-12-10', daysSinceUpdate: 0, freshWorkingDays: 2, waiting: null, reason: null, criteriaCount: 5, stage: 'none' };
@@ -47,5 +47,29 @@ describe('dev next step', () => {
     expect(stageOf(['production'], false, false)).toBe('production');
     expect(stageOf([], true, false)).toBe('production');
     expect(stageOf([], false, true)).toBe('production');
+  });
+
+  // [CC-024]
+  it('designer: due date and progress note as developers, then share, linked to story, changes via PM', () => {
+    const d = (o: Partial<DesignStepInput>) => designStep({ ...base, storyCodes: ['US-04'], handover: 'none', ...o });
+    expect(DESIGN_STEPS).toHaveLength(6);
+    expect(d({ dueDate: null })).toMatchObject({ current: 2 });
+    expect(d({ daysSinceUpdate: 3 }).title).toBe('Add a progress note');
+    expect(d({})).toMatchObject({ title: 'Share final design for US-04', current: 4, tone: 'action' });
+    expect(d({ storyCodes: [] }).title).toBe('Share the final design');
+    expect(d({ storyCodes: ['US-04', 'US-05'] }).title).toBe('Share final design for US-04, US-05');
+    expect(d({ handover: 'pending' })).toMatchObject({ tone: 'wait', current: 4 });
+    expect(d({ handover: 'accepted' })).toMatchObject({ title: 'Change requests go via PM', tone: 'done', current: 6 });
+    expect(d({ status: 'Pass', storyCodes: [] })).toMatchObject({ title: 'Get the design linked to its story', current: 5 });
+    expect(d({ status: 'Failed', reason: 'Wrong colours' })).toMatchObject({ title: "Read QA's reason, fix, share again", detail: 'Reason: Wrong colours' });
+    expect(d({ status: 'Feedback' }).title).toBe('QA is checking – nothing to do');
+    expect(d({ status: 'Junk' })).toBeNull();
+  });
+
+  it('QA: test the points, then Pass or Fail; reminder at 2+ working days', () => {
+    expect(qaStep({ criteriaCount: 4, waitingWorkingDays: 0 })).toEqual({ title: 'Test the 4 points in "Done when", then Pass or Fail', detail: null, tone: 'action', current: 5 });
+    expect(qaStep({ criteriaCount: null, waitingWorkingDays: 1 }).title).toBe('Test the task, then Pass or Fail');
+    expect(qaStep({ criteriaCount: 1, waitingWorkingDays: 2 })).toMatchObject({ title: 'Test the 1 point in "Done when", then Pass or Fail', tone: 'problem', detail: 'Reminder: waiting for QA for 2 working days.' });
+    expect(STEPS[4]).toBe('With QA');
   });
 });

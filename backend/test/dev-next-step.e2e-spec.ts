@@ -3,7 +3,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createTestApp } from './setup/test-app';
 import { seedFixtures, Fixtures, FixtureUser } from './setup/fixtures';
-import { addTask, seedRequirements } from './setup/requirements';
+import { addTask, addUser, seedRequirements } from './setup/requirements';
 import { DEV_NEXT_STEP_AUDIT_SETTINGS } from '../src/dev-next-step/dev-next-step.service';
 
 // [CC-023] "Your next step" endpoint: only the assignee developer, only on a
@@ -26,13 +26,13 @@ describe('Dev next step (e2e)', () => {
     ds = t.dataSource;
     tokenFor = t.tokenFor;
     f = await seedFixtures(ds);
-    await ds.query(`TRUNCATE team_settings, audit_logs, project_tasks, task_dependency_tickets, task_qa_reviews, task_progress_notes, task_status_events, release_items, releases RESTART IDENTITY CASCADE`);
+    await ds.query(`TRUNCATE team_settings, audit_logs, project_tasks, task_dependency_tickets, task_qa_reviews, task_progress_notes, task_status_events, task_handovers, release_items, releases RESTART IDENTITY CASCADE`);
     await seedRequirements(ds, f);
     task = await addTask(ds, f, f.projects.pLms, 'Consent screen', { assignee: f.users.devA });
   });
 
   afterAll(async () => {
-    if (ds) await ds.query(`TRUNCATE team_settings, srs_story_tickets, github_repo_mappings, project_tasks, task_dependency_tickets, task_qa_reviews, task_progress_notes, release_items, releases RESTART IDENTITY CASCADE`);
+    if (ds) await ds.query(`TRUNCATE team_settings, srs_story_tickets, github_repo_mappings, project_tasks, task_dependency_tickets, task_qa_reviews, task_progress_notes, task_handovers, release_items, releases RESTART IDENTITY CASCADE`);
     await app?.close();
   });
 
@@ -76,6 +76,74 @@ describe('Dev next step (e2e)', () => {
     expect((await step(f.users.pm)).step.title).toBe('Add a progress note');
     await set(`DELETE FROM task_progress_notes WHERE "taskId" = $1`, [task]);
     await set(`UPDATE project_tasks SET "dueDate" = NULL, "createdAt" = now() WHERE id = $1`, [task]);
+  });
+
+  // [CC-024] QA, while the task is with QA: test the "Done when" points,
+  // then Pass or Fail; reminder after 2+ working days. PM sees QA's box.
+  it('QA on the project sees "Test ... then Pass or Fail" while the task is with QA, with a reminder', async () => {
+    const t = await addTask(ds, f, f.projects.pLms, 'Consent QA', { assignee: f.users.devA, status: 'Feedback' });
+    const [r] = await set(
+      `INSERT INTO task_qa_reviews ("tenantId", "taskId", "roundNumber", resolution, "submittedByUserId", "submittedByEmail", status, "reviewType") VALUES ($1, $2, 1, 'done', $3, $4, 'pending', 'qa') RETURNING id`,
+      [f.tenants.t1, t, f.users.devA.id, f.users.devA.email],
+    );
+    const get = async (u: FixtureUser) => (await http().get(`/dev-next-step/tasks/${t}`).set(auth(u)).expect(200)).body;
+    const qa = await get(f.users.qaB);
+    expect(qa).toMatchObject({ on: true, viewer: 'assignee', subject: 'qa', step: { title: 'Test the task, then Pass or Fail', tone: 'action', current: 5, detail: null } });
+    expect(qa.steps).toHaveLength(10);
+    // The developer still waits; PM / Admin see QA's box, named when the project has one QA.
+    expect((await get(f.users.devA)).step.title).toBe('QA is checking – nothing to do');
+    const pm = await get(f.users.pm);
+    expect(pm).toMatchObject({ viewer: 'manager', subject: 'qa', assigneeName: 'Name qaB' });
+    expect(pm.step).toEqual(qa.step);
+    // A QA not on the project, a developer not assigned: nothing.
+    const qaOther = await addUser(ds, f, 'qaOther', 'qa', [f.projects.pA]);
+    expect(await get(qaOther)).toEqual({ on: false });
+    expect(await get(f.users.devNone)).toEqual({ on: false });
+    // Linked story: count its "Done when" points.
+    await set(`UPDATE team_settings SET "requirementsTree" = true`);
+    const [s] = await set(`SELECT id FROM srs_stories WHERE code = 'US-02'`);
+    await set(`INSERT INTO srs_story_tickets ("tenantId", "storyId", "taskId", kind, "linkedByUserId") VALUES ($1, $2, $3, 'qa', $4)`, [f.tenants.t1, s.id, t, f.users.pm.id]);
+    const [{ n }] = await set(`SELECT count(*)::int AS n FROM srs_criteria WHERE "storyId" = $1 AND "deletedAt" IS NULL`, [s.id]);
+    expect((await get(f.users.qaB)).step.title).toBe(`Test the ${n} points in "Done when", then Pass or Fail`);
+    // Waiting 2+ working days: reminder.
+    await set(`UPDATE task_qa_reviews SET "submittedAt" = now() - interval '10 days' WHERE id = $1`, [r.id]);
+    expect((await get(f.users.qaB)).step).toMatchObject({ tone: 'problem', detail: expect.stringMatching(/^Reminder: waiting for QA for \d+ working days\.$/) });
+    // Not with QA any more: nothing for QA.
+    await set(`UPDATE project_tasks SET status = 'Pass' WHERE id = $1`, [t]);
+    expect(await get(f.users.qaB)).toEqual({ on: false });
+    await set(`UPDATE team_settings SET "requirementsTree" = false`);
+  });
+
+  // [CC-024] Designer: share final design for US-xx -> linked to story -> change requests via PM.
+  it('designer: share the final design, then linked to the story, then change requests go via PM', async () => {
+    const des = await addUser(ds, f, 'des', 'designer', [f.projects.pLms]);
+    const t = await addTask(ds, f, f.projects.pLms, 'Consent design', { assignee: des });
+    await set(`UPDATE project_tasks SET "dueDate" = (now() + interval '10 days')::date WHERE id = $1`, [t]);
+    const get = async (u: FixtureUser) => (await http().get(`/dev-next-step/tasks/${t}`).set(auth(u)).expect(200)).body;
+    let b = await get(des);
+    expect(b).toMatchObject({ on: true, viewer: 'assignee', subject: 'designer', step: { title: 'Share the final design', current: 4, tone: 'action' } });
+    expect(b.steps).toEqual(['Assigned', 'Due date', 'Design', 'Share final design', 'Linked to story', 'Changes via PM']);
+    const [s] = await set(`SELECT id FROM srs_stories WHERE code = 'US-02'`);
+    await set(`INSERT INTO srs_story_tickets ("tenantId", "storyId", "taskId", kind, "linkedByUserId") VALUES ($1, $2, $3, 'dev', $4)`, [f.tenants.t1, s.id, t, f.users.pm.id]);
+    expect((await get(des)).step.title).toBe('Share final design for US-02');
+    const [h] = await set(
+      `INSERT INTO task_handovers ("tenantId", "taskId", "projectId", "fromUserId", "startedByUserId", "toUserId", "whatDone", "howToTest", "knownIssues", dependencies, environment, status, kind)
+       VALUES ($1, $2, $3, $4, $4, $5, 'x', 'x', 'x', 'x', 'x', 'pending', 'design') RETURNING id`,
+      [f.tenants.t1, t, f.projects.pLms, des.id, f.users.devA.id],
+    );
+    expect((await get(des)).step).toMatchObject({ title: 'Waiting for the developer to accept your design', tone: 'wait' });
+    await set(`UPDATE task_handovers SET status = 'accepted', "decidedAt" = now() WHERE id = $1`, [h.id]);
+    await set(`UPDATE project_tasks SET status = 'Pass' WHERE id = $1`, [t]);
+    b = await get(des);
+    expect(b.step).toMatchObject({ title: 'Change requests go via PM', tone: 'done', current: 6 });
+    const pm = await get(f.users.pm);
+    expect(pm).toMatchObject({ viewer: 'manager', subject: 'designer', assigneeName: 'Name des' });
+    expect(pm.step).toEqual(b.step);
+    // Not linked to a story: get it linked.
+    await set(`DELETE FROM srs_story_tickets WHERE "taskId" = $1`, [t]);
+    expect((await get(des)).step).toMatchObject({ title: 'Get the design linked to its story', current: 5 });
+    // Another designer / developer: nothing.
+    expect(await get(f.users.devA)).toEqual({ on: false });
   });
 
   it('in progress: due date, then dependency, then progress note, then self-test with the "Done when" count', async () => {
