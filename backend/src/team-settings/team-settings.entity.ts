@@ -90,6 +90,12 @@ export class TeamSettings {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   devStoryViewProjectIds: number[];
 
+  // [CC-023] dev_next_step (migrations/2026-12-dev-next-step.sql): the
+  // projects where the assignee sees "Your next step" on the task page.
+  // Empty = OFF. See dev-next-step/dev-next-step.ts.
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  devNextStepProjectIds: number[];
+
   @UpdateDateColumn()
   updatedAt: Date;
 

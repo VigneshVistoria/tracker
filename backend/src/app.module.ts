@@ -122,6 +122,7 @@ import { OpsModule } from './ops/ops.module';
 import { KpiModule } from './kpi/kpi.module';
 import { NonComplianceReportModule } from './non-compliance-report/non-compliance-report.module';
 import { PerformanceMetricsModule } from './performance-metrics/performance-metrics.module';
+import { DevNextStepModule } from './dev-next-step/dev-next-step.module';
 import { TaskCommitmentEvent } from './performance-metrics/task-commitment-event.entity';
 import { PerformanceMetricSettings } from './performance-metrics/performance-metric-settings.entity';
 import { PerformanceHoliday } from './performance-metrics/performance-holiday.entity';
@@ -317,6 +318,7 @@ import { TaskQaReviewAttachment } from './tasks/task-qa-review-attachment.entity
     KpiModule,
     NonComplianceReportModule,
     PerformanceMetricsModule,
+    DevNextStepModule,
     PerformanceTrackingModule,
     MeetingAttendanceModule,
     TaskFlagsModule,

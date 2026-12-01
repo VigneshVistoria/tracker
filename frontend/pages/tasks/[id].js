@@ -49,6 +49,7 @@ import TaskFlagsPanel from '../../components/TaskFlagsPanel';
 import TaskActivityPanel from '../../components/TaskActivityPanel';
 import TaskRequestsPanel from '../../components/TaskRequestsPanel';
 import TaskStories from '../../components/requirements/StoryWhatToBuild';
+import NextStepBox from '../../components/NextStepBox';
 import DependencyNeedByModal from '../../components/DependencyNeedByModal';
 import DependencyTicketReasonModal from '../../components/DependencyTicketReasonModal';
 import { DependencyFilePicker, DependencyResolveModal, DependencyTicketFiles } from '../../components/DependencyAttachments';
@@ -4014,6 +4015,9 @@ export default function TaskDetailPage() {
       {/* Panels stay mounted (hidden, not unmounted) so switching tabs never
           loses a half-written review comment or form draft. */}
       <div role="tabpanel" id="task-panel-overview" aria-labelledby="task-tab-overview" hidden={activeTab !== 'overview'}>
+
+      {/* [CC-023] "Your next step" for the assignee (switch dev_next_step). */}
+      <NextStepBox taskId={task.id} refreshKey={`${task.status}|${task.dueDate}|${task.updatedAt}`} />
 
       {TASK_PAGE_V2 && actionCards}
       {/* An empty Dependency Tickets card stays further down - nothing open to act on. */}

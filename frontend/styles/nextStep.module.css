@@ -1,0 +1,70 @@
+/* [CC-023] "Your next step" box + "Steps to production" strip. Live tokens. */
+.box {
+  border: 1px solid var(--ds-border);
+  border-left: 6px solid var(--ds-color-info-dark);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-bg-surface);
+  box-shadow: var(--ds-shadow-xs);
+  padding: var(--ds-space-4) var(--ds-space-5);
+  margin-bottom: var(--ds-space-4);
+}
+.action { border-left-color: var(--ds-color-info-dark); }
+.wait { border-left-color: var(--ds-border-strong); }
+.problem { border-left-color: var(--ds-color-error-dark); }
+.done { border-left-color: var(--ds-color-success-dark); }
+
+.label {
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-text-secondary);
+  margin: 0 0 var(--ds-space-1);
+}
+.title {
+  font-size: var(--ds-text-xl);
+  line-height: var(--ds-leading-tight);
+  font-weight: var(--ds-weight-semibold);
+  color: var(--ds-text-primary);
+  margin: 0;
+}
+.detail {
+  font-size: var(--ds-text-md);
+  line-height: var(--ds-leading-relaxed);
+  color: var(--ds-text-primary);
+  margin: var(--ds-space-2) 0 0;
+}
+.problem .detail { color: var(--ds-color-error-dark); }
+
+.stripTitle {
+  font-size: var(--ds-text-xs);
+  color: var(--ds-text-secondary);
+  margin: var(--ds-space-4) 0 var(--ds-space-2);
+}
+.strip {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--ds-space-1);
+  display: flex;
+  gap: var(--ds-space-1);
+  overflow-x: auto;
+}
+.step {
+  flex: 1 0 auto;
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: var(--ds-text-xs);
+  color: var(--ds-text-secondary);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border);
+  white-space: nowrap;
+}
+.stepDone { color: var(--ds-color-success-dark); border-color: var(--ds-color-success-dark); background: var(--ds-color-success-tint); }
+.stepCurrent { color: var(--ds-text-primary); font-weight: var(--ds-weight-semibold); border: 2px solid var(--ds-text-primary); background: var(--ds-color-info-tint); }
+.n { display: block; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .box { padding: var(--ds-space-3) var(--ds-space-4); }
+  .title { font-size: var(--ds-text-lg); }
+}
