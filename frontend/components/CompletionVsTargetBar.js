@@ -15,7 +15,7 @@ export default function CompletionVsTargetBar({ label, percent }) {
             top: 0,
             bottom: 0,
             width: `${Math.min(100, percent)}%`,
-            background: 'var(--color-amber)',
+            background: 'var(--color-brand, var(--color-amber))',
             borderRadius: '4px',
           }}
         />

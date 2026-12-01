@@ -131,6 +131,51 @@
   --status-open-tint: var(--color-slate-tint);
 }
 
+/* NEW_UI "Indigo" (data-ui="indigo", see tokens.css): the legacy amber/
+   plum names carry status and state colours (In Progress, In Review,
+   Near Due, Escalated, Medium priority, ...), which must not change with
+   the brand - pin them to the exact values they resolve to today. */
+:root[data-ui='indigo'][data-theme='warm'] {
+  --color-amber: #b5532a;
+  --color-amber-dark: #9a4a27;
+  --color-amber-tint: #ffe1c9;
+  --color-plum: #8a3f1f;
+  --color-plum-dark: #6e321a;
+  --color-plum-tint: #fff3ea;
+  /* Hold and Returned to QA follow the brand tokens - pinned too. */
+  --status-hold: #b5532a;
+  --status-hold-tint: #fff3ea;
+  --status-hold-text: #8a3f1f;
+  --status-returned: #ff9466;
+  --status-returned-tint: #fff3ea;
+  --status-returned-text: #8a3f1f;
+  /* Brand (not status) uses of the old amber - login page, editor focus,
+     chart bars - read these first (var(--color-brand, var(--color-amber))),
+     so they turn indigo here and stay amber when the switch is off. */
+  --color-brand: var(--ds-color-primary-600);
+  --color-brand-dark: var(--ds-color-primary-700);
+  --color-brand-tint: var(--ds-color-primary-100);
+}
+
+:root[data-ui='indigo'][data-theme='dark'] {
+  --color-amber: #b5532a;
+  --color-amber-dark: #ffab7d;
+  --color-amber-tint: rgba(255, 148, 102, 0.16);
+  --color-plum: #ffab7d;
+  --color-plum-dark: #ffc9a3;
+  --color-plum-tint: rgba(255, 171, 125, 0.12);
+  --status-inprogress: #ffab7d;
+  --status-hold: #ff9466;
+  --status-hold-tint: rgba(255, 148, 102, 0.14);
+  --status-hold-text: #ffab7d;
+  --status-returned: #ff9466;
+  --status-returned-tint: #33251c;
+  --status-returned-text: #ffab7d;
+  --color-brand: var(--ds-color-primary-600);
+  --color-brand-dark: #a5b4fc;
+  --color-brand-tint: rgba(129, 140, 248, 0.16);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -173,6 +218,15 @@ a {
   border-radius: var(--radius-sm);
 }
 
+/* NEW_UI: solid 2px indigo outline (≥3:1 on every surface) plus the
+   soft 3px glow from --ds-shadow-focus. :where() keeps this at the
+   same weight as the rule above, so components with their own focus
+   style (already on the indigo tokens) keep it. */
+:where(:root[data-ui='indigo']) :focus-visible {
+  outline-color: var(--ds-border-focus);
+  box-shadow: var(--ds-shadow-focus);
+}
+
 button {
   font-family: inherit;
 }
@@ -188,6 +242,12 @@ button {
   --font-body: var(--ds-font-body);
   --font-display: var(--ds-font-display);
   font-family: var(--ds-font-body);
+}
+
+/* NEW_UI: DM Sans wherever the heading font is used (page titles, big
+   numbers, logo); body text stays Inter. --font-display follows. */
+:root[data-ui='indigo'] .font-root {
+  --ds-font-display: var(--ds-font-dmsans), var(--ds-font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Visually hidden but still read by screen readers. */

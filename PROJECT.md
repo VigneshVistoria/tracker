@@ -611,6 +611,44 @@ Settings → API — guard the service-role key like a root password).
 Run manually: `./db-backup.sh`. Logs to `logs/backup.log`. Schedule:
 `crontab -l`.
 
+### Off-site backups & alerts (S3 + SNS)
+
+Backups in Supabase Storage live with the same provider as the database
+itself, so `db-backup.sh` also copies each dump to **AWS S3**, and alerts
+by email when a backup fails or doesn't happen. The AWS side is one
+CloudFormation stack, `infra/tracker-storage.yaml` (eu-north-1, stack
+`tracker-storage`), shared with the defect video clips (planned QA mobile
+app - a separate bucket, see the template):
+
+- **S3 bucket** `vistoria-tracker-db-backups-<account-id>`: private,
+  encrypted, versioned; S3 itself deletes copies after **30 days**
+  (`BackupRetentionDays`), so history is by age, not by count. Objects under
+  `tracker-db/`.
+- **IAM role / instance profile** `tracker-server` (the instance's only
+  role, shared with the video bucket - each with its own least-privilege
+  policy), attached to the EC2 instance (no access keys on disk): upload +
+  read backups, publish
+  alerts, report the success metric. It is **explicitly denied** deleting
+  backups or changing the bucket's lifecycle/versioning/policy, so a
+  compromised server can't wipe the off-site copies.
+- **SNS topic** `tracker-backup-alerts` → email. `db-backup.sh` publishes
+  to it on any failure (reason + last log lines).
+- **CloudWatch alarm** `tracker-backup-missed`: each successful backup
+  reports `Tracker/Backups BackupSucceeded`; no success in 24h (cron
+  stopped, server down, script killed) → alarm email. Missing data counts
+  as breaching.
+
+The script reads `BACKUP_S3_BUCKET`, `BACKUP_SNS_TOPIC_ARN` and optionally
+`BACKUP_AWS_REGION` (default `eu-north-1`) from `backend/.env`. Each step
+is off until its setting is present, so without them the script behaves
+exactly as before. An S3 upload or size-check failure fails the run (and
+alerts); the Supabase copy is uploaded first and kept either way.
+
+Setup, once: deploy the stack from AWS CloudShell (command at the top of
+the template), attach the instance profile to the instance, confirm the
+SNS subscription email, then add the stack's outputs to `backend/.env`.
+No app deploy/restart needed - only cron runs this script.
+
 ### Testing a restore (`db-restore.sh`, default/test mode)
 
 Restores into a throwaway, disposable local Postgres (`postgresql17-server`,
@@ -755,6 +793,43 @@ sides (`JwtAuthGuard` + `AdminGuard` on `GET /ops/releases` and
   distinction is a documented interpretation, not a confirmed spec
   definition — see `KpiService.computeMetrics()`'s own comment. Revisit
   both once `KPI_Formulas_Reference.xlsx` is actually available.
+- **Flaky test: `backend/test/dependency-attachments.e2e-spec.ts`** (seen
+  2026-11-23). One test failed once in a batched run (batch of 7 files,
+  `--runInBand`), then passed alone (22/22), on a re-run of the same
+  batch (108/108), and in the next full run. Which test failed wasn't
+  captured (the batch command only greps `FAIL`/totals). Not caused by
+  the change under test (one-time Actual hours), which this spec doesn't
+  touch. **Proposed fix (plan only, not started):**
+  1. Reproduce and capture: run that spec's batch ~20 times with
+     `npx jest --runInBand <batch> --json --outputFile=<run-N>.json` and
+     keep the failing test name + assertion message.
+  2. Likely suspects to check first: the audit query at ~line 155
+     (`action = 'dependency_attachments_project_switched'`, no
+     `entityId`/tenant filter, exact-array `toEqual` - any stray row
+     breaks it); ordering assumptions on `fileRows()`/attachment lists
+     and the shared in-memory storage key list
+     (`[...storage.objects.keys()].slice(before)`); the
+     `afterEach` cleanup at ~line 128 leaving rows a later test counts.
+  3. Fix the actual cause in the test (scope the query, sort
+     before comparing, or reset state in `beforeEach`). Don't add
+     retries or `jest.retryTimes` - that would hide a real ordering bug.
+  4. Verify: the same 20-run loop shows 0 failures, then the normal
+     batched suite.
+- **Developer top bar too wide on narrow phones (320-360 px)** (seen
+  2026-11-24, pre-existing - later fix). Developer, Designer and DevOps
+  have no sidebar; their top bar is one row of icon links
+  (`components/AppShell.js`, the `hideSidebar &&` links) whose two groups
+  (`.topbarLeft`, `.topbarRight` in `styles/appshell.module.css`) are both
+  `flex-shrink: 0`. The row needs ~388 px (~382 px before the 2026-11-24
+  "Weekly report" text link, which on phones wraps to two lines to fit
+  390 px). Below that the phone browser zooms the whole page out a little
+  rather than cutting buttons off - nothing is hidden, but text gets
+  smaller. Fits from 390 px up (checked 390 and 414 in a preview build).
+  More icons make it worse: with own-figures allowed for developers
+  (Admin setting), three more links (My performance metrics, My scorecard,
+  My security findings) appear. Possible fixes: move the less-used links
+  into the user menu on small screens, or let the left group scroll
+  sideways. Check with a 320 px and 360 px screenshot.
 
 ## 14. Permissions/RBAC centralization — audit & phased plan
 

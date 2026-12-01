@@ -24,14 +24,34 @@ TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
 FILENAME="tracker-db-${TIMESTAMP}.dump"
 TMP_FILE="/tmp/${FILENAME}"
 
+# Off-site copy to S3 + failure alerts (AWS side: infra/tracker-storage.yaml,
+# see PROJECT.md "Off-site backups & alerts"). Each switches on only once
+# its setting is in backend/.env, so until then the script runs exactly as
+# before. Credentials come from the EC2 instance role - no keys on disk.
+S3_BUCKET="${BACKUP_S3_BUCKET:-}"
+SNS_TOPIC_ARN="${BACKUP_SNS_TOPIC_ARN:-}"
+AWS_REGION="${BACKUP_AWS_REGION:-eu-north-1}"
+
 log_line() {
   echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $1" >> "$LOG_FILE"
+}
+
+# Emails the alert topic. A failed alert is logged, never fatal - the
+# CloudWatch missed-backup alarm is the backstop if this can't send.
+send_alert() {
+  [ -z "$SNS_TOPIC_ARN" ] && return 0
+  if ! aws sns publish --region "$AWS_REGION" --topic-arn "$SNS_TOPIC_ARN" \
+      --subject "Tracker database backup FAILED" \
+      --message "$1"$'\n\nLast backup log lines:\n'"$(tail -n 15 "$LOG_FILE" 2>/dev/null)" >/dev/null 2>&1; then
+    log_line "ALERT NOT SENT: aws sns publish failed"
+  fi
 }
 
 fail() {
   echo "BACKUP FAILED: $1" >&2
   log_line "FAILED: $1"
-  rm -f "$TMP_FILE"
+  send_alert "The Tracker database backup failed at $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(hostname): $1"
+  rm -f "$TMP_FILE" "$TMP_FILE".*
   exit 1
 }
 
@@ -88,6 +108,25 @@ if [ "$UPLOAD_CODE" != "200" ]; then
 fi
 echo "Uploaded: $FILENAME"
 
+if [ -n "$S3_BUCKET" ]; then
+  echo "=== Uploading off-site copy to S3 ==="
+  S3_KEY="tracker-db/$FILENAME"
+  # --checksum-algorithm: S3 rejects the upload if the bytes it received
+  # don't match, so a stored copy is never silently corrupt.
+  if ! aws s3api put-object --region "$AWS_REGION" --bucket "$S3_BUCKET" --key "$S3_KEY" \
+      --body "$TMP_FILE" --checksum-algorithm SHA256 >/dev/null 2>"$TMP_FILE.s3err"; then
+    fail "S3 upload to s3://$S3_BUCKET/$S3_KEY failed: $(cat "$TMP_FILE.s3err")"
+  fi
+  LOCAL_BYTES=$(stat -c %s "$TMP_FILE")
+  S3_BYTES=$(aws s3api head-object --region "$AWS_REGION" --bucket "$S3_BUCKET" --key "$S3_KEY" \
+    --query ContentLength --output text 2>"$TMP_FILE.s3err")
+  if [ "$S3_BYTES" != "$LOCAL_BYTES" ]; then
+    fail "S3 copy check failed for s3://$S3_BUCKET/$S3_KEY (local $LOCAL_BYTES bytes, S3 reports '$S3_BYTES'): $(cat "$TMP_FILE.s3err")"
+  fi
+  rm -f "$TMP_FILE.s3err"
+  echo "Uploaded off-site: s3://$S3_BUCKET/$S3_KEY"
+fi
+
 rm -f "$TMP_FILE"
 
 echo "=== Applying retention (keep last $RETENTION_COUNT) ==="
@@ -112,5 +151,16 @@ else
   echo "Nothing to delete (${#ALL_BACKUPS[@]} backups on hand, retention is $RETENTION_COUNT)"
 fi
 
-log_line "SUCCESS: $FILENAME ($DUMP_SIZE)"
+log_line "SUCCESS: $FILENAME ($DUMP_SIZE)${S3_BUCKET:+ + S3}"
+
+# Heartbeat for the CloudWatch missed-backup alarm (no success in 24h ->
+# alert email). Only once the AWS side exists, or the alarm would have
+# nothing to watch.
+if [ -n "$S3_BUCKET" ]; then
+  if ! aws cloudwatch put-metric-data --region "$AWS_REGION" --namespace Tracker/Backups \
+      --metric-name BackupSucceeded --value 1 --unit Count >/dev/null 2>&1; then
+    log_line "WARNING: could not report BackupSucceeded to CloudWatch - the missed-backup alarm may fire"
+  fi
+fi
+
 echo "BACKUP COMPLETE: $FILENAME"

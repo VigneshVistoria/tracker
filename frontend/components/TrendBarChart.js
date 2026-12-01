@@ -20,7 +20,7 @@ export default function TrendBarChart({ points }) {
               width: '100%',
               maxWidth: '32px',
               height: `${Math.max(4, (p.completed / max) * 100)}%`,
-              background: 'var(--color-amber)',
+              background: 'var(--color-brand, var(--color-amber))',
               borderRadius: '4px 4px 0 0',
             }}
           />

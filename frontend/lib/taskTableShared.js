@@ -86,7 +86,7 @@ export const LEGEND_ITEMS = [
   // --color-* aliases (STYLE.md: new values target --ds-* tokens, the
   // existing rowTint*/rail*/STATUS_BADGE_STYLE entries above are already
   // using every one of the 6 legacy hues this app has).
-  { label: 'Hold', swatch: 'var(--ds-color-info-tint)', dot: 'var(--ds-color-info)' },
+  { label: 'Hold', swatch: 'var(--status-hold-tint, var(--ds-color-info-tint))', dot: 'var(--status-hold, var(--ds-color-info))' },
   { label: 'Closed', swatch: 'var(--ds-color-gray-300)', dot: 'var(--ds-color-gray-500)' },
   // PM review gate (2026-10-13) - --ds-* tokens, same reason as Hold/Closed.
   // Disputed (2026-10-27) shares Pending PM Review's hue - both wait for a PM.
@@ -95,7 +95,7 @@ export const LEGEND_ITEMS = [
   // "sent back to the developer, not a QA rejection".
   { label: 'PM Feedback / Not Ready for Testing', swatch: 'var(--ds-color-error-tint)', dot: 'var(--ds-color-error)' },
   // Return to QA (2026-10-18) - --ds-* tokens, same reason as Hold/Closed.
-  { label: 'Returned to QA', swatch: 'var(--ds-color-primary-100)', dot: 'var(--ds-color-primary-500)' },
+  { label: 'Returned to QA', swatch: 'var(--status-returned-tint, var(--ds-color-primary-100))', dot: 'var(--status-returned, var(--ds-color-primary-500))' },
 ];
 
 // Status is expressed as row background color in every task list except
@@ -164,13 +164,13 @@ const STATUS_BADGE_STYLE = {
   'Released - No Showstoppers': { background: 'var(--color-teal-tint)', color: 'var(--color-teal-dark)' },
   // --ds-* tokens directly (not a new legacy --color-* alias) per
   // STYLE.md - see the LEGEND_ITEMS comment above.
-  Hold: { background: 'var(--ds-color-info-tint)', color: 'var(--ds-color-info-dark)' },
+  Hold: { background: 'var(--status-hold-tint, var(--ds-color-info-tint))', color: 'var(--status-hold-text, var(--ds-color-info-dark))' },
   Closed: { background: 'var(--ds-color-gray-300)', color: 'var(--ds-text-primary)' },
   // PM review gate (2026-10-13) - mirrored in tasks/[id].js's STATUS_COLOR.
   'Pending PM Review': { background: 'var(--ds-color-warning-tint)', color: 'var(--ds-color-warning-dark)' },
   Disputed: { background: 'var(--ds-color-warning-tint)', color: 'var(--ds-color-warning-dark)' },
   'PM Feedback': { background: 'var(--ds-color-error-tint)', color: 'var(--ds-color-error-dark)' },
-  'Returned to QA': { background: 'var(--ds-color-primary-100)', color: 'var(--ds-color-primary-800)' },
+  'Returned to QA': { background: 'var(--status-returned-tint, var(--ds-color-primary-100))', color: 'var(--status-returned-text, var(--ds-color-primary-800))' },
   'Not Ready for Testing': { background: 'var(--ds-color-error-tint)', color: 'var(--ds-color-error-dark)' },
 };
 

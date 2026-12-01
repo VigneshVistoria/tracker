@@ -472,7 +472,7 @@
 .navCount {
   margin-left: auto;
   background: var(--color-slate-tint);
-  color: var(--ds-color-primary-700);
+  color: var(--ds-nav-count-fg, var(--ds-color-primary-700));
   font-size: var(--ds-text-xs);
   font-weight: var(--ds-weight-bold);
   padding: 1px 7px;

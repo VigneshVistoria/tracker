@@ -8,6 +8,7 @@ import { ConfirmProvider } from '../lib/confirm';
 import { ThemeProvider } from '../lib/theme';
 import { installChunkErrorRecovery } from '../lib/chunkErrorRecovery';
 import { installSessionKeeper } from '../lib/session';
+import { NEW_UI } from '../lib/featureFlags';
 import SessionEndedPanel from '../components/SessionEndedPanel';
 
 // Self-hosted (frontend/fonts/, SIL OFL 1.1 - licences alongside) rather
@@ -26,10 +27,19 @@ const jakarta = localFont({
   variable: '--ds-font-jakarta',
   display: 'swap',
 });
+// NEW_UI heading font. Not preloaded, and its variable is only added
+// when NEW_UI is on, so with the switch OFF nothing downloads it.
+const dmSans = localFont({
+  src: '../fonts/DMSans-Variable-latin.woff2',
+  weight: '100 900',
+  variable: '--ds-font-dmsans',
+  display: 'swap',
+  preload: false,
+});
 // `font-root` (globals.css) re-declares the font tokens on the same
 // element that carries these variables - declared on :root they'd resolve
 // before the variables exist and silently fall back to plain names.
-const fontVariables = `${inter.variable} ${jakarta.variable} font-root`;
+const fontVariables = `${inter.variable} ${jakarta.variable}${NEW_UI ? ` ${dmSans.variable}` : ''} font-root`;
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installChunkErrorRecovery(), []);

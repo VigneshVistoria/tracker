@@ -5,8 +5,8 @@
   overflow: hidden;
 }
 .wrap:focus-within {
-  border-color: var(--color-amber);
-  box-shadow: 0 0 0 3px var(--color-amber-tint);
+  border-color: var(--color-brand, var(--color-amber));
+  box-shadow: 0 0 0 3px var(--color-brand-tint, var(--color-amber-tint));
 }
 
 .toolbar {
@@ -47,8 +47,8 @@
   opacity: 0.4;
 }
 .toolbarButtonActive {
-  background: var(--color-amber-tint);
-  color: var(--color-amber-dark);
+  background: var(--color-brand-tint, var(--color-amber-tint));
+  color: var(--color-brand-dark, var(--color-amber-dark));
 }
 
 /* ProseMirror content area - kept visually identical to the plain

@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client Portal – design sample v3</title>
+<style>
+:root{
+  --bg:#faf6f0;--surface:#fffdfa;--white:#fff;--ink:#2a211b;--ink2:#5a4d43;--mute:#8b7d70;--line:#ece3d6;--line2:#f4eee4;--panel:#faf8f5;
+  --brand:#a8431f;--brand-soft:#fbe9df;--brand-ink:#7d2f13;
+  --serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;
+  --red:#c8453b;--amber:#c4861c;--blue:#2c5d93;--green:#2f8f5b;--violet:#8a3b5c;
+  --r:16px;--shadow:0 1px 2px rgba(42,33,27,.05),0 10px 28px rgba(42,33,27,.08);--shadow-lg:0 24px 70px rgba(42,33,27,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(900px 520px at 88% -8%,rgba(196,134,28,.15),transparent 62%),
+ radial-gradient(820px 540px at 8% -4%,rgba(168,67,31,.10),transparent 62%)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:8px}
+svg{flex:none}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:rgba(250,246,240,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topin{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:12px 24px}
+.clogo{display:flex;align-items:center;gap:10px;font-weight:700}
+.clogo .lg{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2f6f62,#1e4e45);color:#fff;display:grid;place-items:center;font-family:var(--serif);font-size:17px;box-shadow:0 6px 14px rgba(30,78,69,.3)}
+.clogo small{white-space:nowrap;display:block;font-weight:500;color:var(--mute);font-size:11.5px}
+.tabs{display:flex;gap:2px;margin-left:8px}
+.tab{white-space:nowrap;padding:8px 11px;border-radius:10px;font-weight:600;color:var(--ink2);display:inline-flex;gap:8px;align-items:center}
+.tab:hover{background:var(--line2)}
+.tab.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line),0 6px 16px rgba(42,33,27,.08)}
+.tab .bd{background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:0 7px;line-height:18px}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:9px 16px;font-weight:600;border:1px solid var(--line);background:var(--surface);transition:transform .15s,box-shadow .15s}
+.btn:hover{border-color:#d4cdc2;transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(180deg,#bb4f27,#9a3b19);border-color:#9a3b19;color:#fff;box-shadow:0 8px 18px rgba(168,67,31,.28),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.dark{background:linear-gradient(180deg,#3b2e26,#241b16);border-color:#241b16;color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:9px}
+.me{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid var(--line);background:var(--surface);border-radius:99px;font-weight:600;font-size:13px}
+.av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;flex:none}
+.rolesw{display:inline-flex;background:var(--line2);border-radius:10px;padding:3px;font-size:12.5px}
+.rolesw button{white-space:nowrap;padding:5px 10px;border-radius:8px;font-weight:600;color:var(--mute)}
+.rolesw button.on{background:var(--white);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--surface);position:relative}
+.icon-btn .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--red);border:2px solid var(--surface)}
+
+.page{max-width:1180px;margin:0 auto;padding:26px 24px 90px}
+h1{font-family:var(--serif);font-weight:600;font-size:40px;letter-spacing:-.02em;line-height:1.08;margin:0}
+h2{font-family:var(--serif);font-weight:600;font-size:24px;margin:0}
+.kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700;margin-bottom:6px}
+.sub{color:var(--ink2);font-size:15px}
+.muted{color:var(--mute)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:28px 30px;border-radius:24px;border:1px solid var(--line);
+ background:linear-gradient(120deg,rgba(255,255,255,.8),rgba(255,247,235,.75) 55%,rgba(251,233,223,.85));box-shadow:var(--shadow);margin-bottom:20px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(var(--line) 1px,transparent 1.2px);background-size:18px 18px;-webkit-mask-image:linear-gradient(90deg,transparent 45%,#000);mask-image:linear-gradient(90deg,transparent 45%,#000)}
+.hero>*{position:relative;z-index:1}
+.hero h1 em{font-style:italic;background:linear-gradient(100deg,var(--brand),#c4861c);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero .cta{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.hero .cta .btn{justify-content:center;padding:13px 22px;font-size:15px}
+.sla{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--ink2);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.sla i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(47,143,91,.15)}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{text-align:left;background:linear-gradient(180deg,var(--surface),var(--panel));border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;gap:14px;align-items:center;transition:.15s}
+.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.kpi .ki{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
+.kpi b{display:block;font-family:var(--serif);font-size:32px;line-height:1;color:var(--ink)}
+.kpi span{font-weight:600;color:var(--ink2);font-size:13px}
+.kpi.alert{border-color:#f1c7c0;background:linear-gradient(180deg,#fff8f6,#fdf1ef)}
+.kpi.alert b{color:var(--red)}
+
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px 18px 8px;box-shadow:var(--shadow)}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ph h2{font-size:20px}
+.ph .cnt{background:var(--line2);border-radius:99px;padding:0 10px;font-weight:800;font-size:12.5px}
+.ph a{margin-left:auto;color:var(--brand-ink);font-weight:600;cursor:pointer;font-size:13px}
+
+/* items */
+.item{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--white);transition:.15s}
+.item:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+.it-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.tid{color:var(--mute);font-weight:700;font-size:12.5px}
+.it-t{font-weight:650;font-size:14.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it-m{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;margin-top:6px;align-items:center}
+.it-m span{display:inline-flex;gap:5px;align-items:center}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--line2);color:var(--ink2);white-space:nowrap}
+.pill.sv-Showstopper{background:#c8453b;color:#fff}
+.pill.sv-Critical{background:#fde7e7;color:#a42a2a}
+.pill.sv-Major{background:#ffe9d6;color:#9a4a0c}
+.pill.sv-Minor{background:#eaeef4;color:#44546b}
+.pill.pcat{background:#f2ece4;color:var(--ink2)}
+.st{margin-left:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid;white-space:nowrap}
+.st-submitted{color:#5a4d43;background:#f4eee4;border-color:#e6dccd}
+.st-progress{color:var(--blue);background:#e8eff7;border-color:#cddcec}
+.st-info{color:#8a5a06;background:#fcefce;border-color:#f1d9a0}
+.st-review{color:var(--violet);background:#f4e6ee;border-color:#e6c7d6}
+.st-closed{color:#1d7a49;background:#e1f4ea;border-color:#bfe5cf}
+.due{font-weight:700}
+.due.over{color:var(--red)}
+.due.soon{color:#c2410c}
+.need{--c:var(--amber);background:linear-gradient(180deg,#fffdf8,#fff)}
+.need .ask{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700;color:var(--brand-ink);font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:24px 10px}
+
+/* progress mini */
+.mini{display:flex;gap:4px;margin-top:8px}
+.mini i{flex:1;height:5px;border-radius:99px;background:var(--line2)}
+.mini i.on{background:var(--c,var(--blue))}
+
+/* list page */
+.lhead{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:16px}
+.field{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--white);height:38px;color:var(--mute)}
+.field input{border:0;outline:0;background:none;width:220px;color:var(--ink)}
+.field select{border:0;outline:0;background:none;color:var(--ink);height:36px}
+.field .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:7px 14px;font-weight:600;color:var(--ink2);display:inline-flex;gap:8px;align-items:center}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip .c{font-size:11.5px;background:var(--line2);color:var(--ink2);padding:0 7px;border-radius:99px;font-weight:700}
+.chip.on .c{background:rgba(255,255,255,.2);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.grid .item{margin:0;padding:16px 18px;border-radius:18px}
+
+/* form */
+.formwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--shadow)}
+.step{display:flex;gap:12px;align-items:center;margin:4px 0 12px}
+.step .n{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12.5px}
+.step b{font-size:16px}
+.step small{color:var(--mute);margin-left:4px}
+.sep{height:1px;background:var(--line);margin:20px 0}
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cat{border:1.5px solid var(--line);border-radius:14px;padding:14px 12px;text-align:left;background:var(--white);transition:.15s}
+.cat:hover{border-color:#d9c3b3;transform:translateY(-2px)}
+.cat .ci{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--line2);color:var(--ink2);margin-bottom:8px}
+.cat b{display:block}
+.cat small{color:var(--mute);font-size:12px;line-height:1.35;display:block;margin-top:2px}
+.cat.on{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);background:#fffaf7}
+.cat.on .ci{background:var(--brand);color:#fff}
+.sev{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sv{border:1.5px solid var(--line);border-radius:14px;padding:12px;text-align:left;background:var(--white);transition:.15s;position:relative}
+.sv:hover{transform:translateY(-2px)}
+.sv .bar{height:4px;border-radius:99px;background:var(--c);margin-bottom:10px;width:40%}
+.sv b{display:block;color:var(--c)}
+.sv small{color:var(--mute);font-size:12px;display:block;line-height:1.35;margin-top:2px}
+.sv .sl{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:700;color:var(--ink2);background:var(--line2);border-radius:99px;padding:1px 8px}
+.sv.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 20%,transparent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.fr{margin-bottom:14px}
+.fr label{display:block;font-weight:600;margin-bottom:6px;font-size:13px}
+.fr label .req{color:var(--red)}
+.fr input[type=text],.fr input[type=date],.fr select,.fr textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--white)}
+.fr textarea{min-height:110px;resize:vertical}
+.fr input:focus,.fr select:focus,.fr textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.fr .locked{display:flex;align-items:center;gap:8px;background:#f5f2ec;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink2)}
+.fr .hint{font-size:12px;color:var(--mute);margin-top:5px}
+.fr.err input,.fr.err select{border-color:var(--red)}
+.fr .em{color:var(--red);font-size:12px;margin-top:4px;display:none}
+.fr.err .em{display:block}
+.seg{display:inline-flex;background:var(--line2);border-radius:12px;padding:4px;width:100%}
+.seg button{flex:1;padding:8px 10px;border-radius:9px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--white);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.drop{border:1.5px dashed #d9cbbb;border-radius:14px;padding:18px;text-align:center;color:var(--mute);background:var(--panel);transition:.15s}
+.drop:hover{border-color:var(--brand);background:#fffaf7}
+.drop b{color:var(--brand-ink)}
+.files{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.file{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--white);font-size:12.5px;font-weight:600}
+.file .thumb{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#d7e3ef,#b9cde2)}
+.side{position:sticky;top:84px;display:grid;gap:14px}
+.summary{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.summary h3{margin:0 0 10px;font-family:var(--serif);font-size:19px;font-weight:600}
+.srow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.srow span{color:var(--mute)}
+.srow b{text-align:right}
+.notify{background:linear-gradient(135deg,#eef6f2,#f6fbf8);border:1px solid #cfe8da;border-radius:16px;padding:14px 16px;font-size:13px;color:#1f5b3c}
+.notify b{display:block;margin-bottom:6px;color:#174a30}
+.notify .ppl{display:flex;margin:8px 0 4px}
+.notify .ppl .av{border:2px solid #f6fbf8;margin-left:-6px}
+.notify .ppl .av:first-child{margin-left:0}
+.urgent b{display:block}
+.urgent{background:linear-gradient(135deg,#fde7e7,#fff3e0);border:1px solid #f1c7c0;color:#7d1f1f;border-radius:16px;padding:12px 14px;font-size:13px;display:flex;gap:10px}
+.fact{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+
+/* success */
+.success{max-width:640px;margin:30px auto;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:36px 30px;box-shadow:var(--shadow)}
+.tick{width:72px;height:72px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,#3fae72,#2f8f5b);color:#fff;box-shadow:0 12px 30px rgba(47,143,91,.35);animation:pop .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.success .num{font-family:var(--serif);font-size:44px;margin:6px 0}
+.success ol{text-align:left;max-width:420px;margin:18px auto;padding-left:20px;color:var(--ink2)}
+.success ol li{margin-bottom:6px}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(29,26,22,.35);z-index:60;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,100%);background:var(--white);z-index:61;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.dh{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.db{padding:20px 22px;overflow:auto;flex:1}
+.db h2{font-size:27px;line-height:1.2;margin:6px 0 16px}
+.stepper{display:flex;align-items:center;margin:0 0 18px}
+.sp{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--mute);text-align:center;width:80px}
+.sp .n{width:26px;height:26px;border-radius:50%;border:2px solid #d6d0c6;display:grid;place-items:center;background:var(--white)}
+.sp.done .n{background:var(--green);border-color:var(--green);color:#fff}
+.sp.cur{color:var(--ink)}.sp.cur .n{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.stepper .ln{flex:1;height:2px;background:#e1dbd0;margin-bottom:20px}
+.stepper .ln.done{background:var(--green)}
+.props{display:grid;grid-template-columns:120px 1fr;gap:9px 14px;margin:0 0 18px}
+.props dt{color:var(--mute);font-size:13px}
+.props dd{margin:0;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sect{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:700;margin:20px 0 10px}
+.desc{background:var(--panel);border-radius:12px;padding:12px 14px;color:var(--ink2)}
+.thread{display:grid;gap:12px}
+.msg{display:flex;gap:10px}
+.msg .bub{background:var(--panel);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:10px 12px;flex:1}
+.msg.me{flex-direction:row-reverse}
+.msg.me .bub{background:#fbefe8;border-color:#f1d4c4;border-radius:14px 4px 14px 14px}
+.msg .who{font-size:12px;color:var(--mute);margin-bottom:3px}
+.msg .who b{color:var(--ink)}
+.msg.sys{justify-content:center;font-size:12px;color:var(--mute)}
+.msg.sys span{background:var(--line2);border-radius:99px;padding:3px 12px}
+.reply{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--white);margin-top:14px}
+.reply textarea{width:100%;border:0;outline:0;resize:vertical;min-height:70px;background:none}
+.reply .ra{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line2);padding-top:8px}
+.df{border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel)}
+.banner{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.banner.amber{background:#fff7e6;border:1px solid #f1d9a0;color:#6b4a07}
+.banner.violet{background:#f8eef3;border:1px solid #e6c7d6;color:#6b2d47}
+.banner b{display:block}
+.qr{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.qr button{border:1px solid var(--line);background:var(--white);border-radius:99px;padding:4px 12px;font-size:12.5px;font-weight:600}
+.qr button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* modal */
+.modal{position:fixed;left:50%;top:8vh;transform:translateX(-50%);width:min(620px,94vw);background:var(--white);border-radius:20px;box-shadow:var(--shadow-lg);z-index:71;overflow:hidden;animation:mpop .15s}
+@keyframes mpop{from{opacity:0;transform:translate(-50%,8px) scale(.98)}}
+.mh{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16px}
+.mb{padding:18px 20px;max-height:70vh;overflow:auto}
+.mf{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;align-items:center;background:var(--panel)}
+
+/* team table */
+.ttable{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.tr{display:grid;grid-template-columns:70px minmax(260px,2fr) 110px 120px 130px 150px 170px;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid var(--line2)}
+.tr.h{border-top:0;background:var(--panel);font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:700;padding-top:10px;padding-bottom:10px}
+.tr .t{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* toast */
+#toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:90}
+.toast{background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-lg);animation:fade .2s;max-width:520px;display:flex;gap:10px;align-items:center}
+.note{max-width:1180px;margin:0 auto;padding:0 24px}
+.note div{background:#fff;border:1px dashed #d9cbbb;border-radius:12px;padding:8px 12px;font-size:12.5px;color:var(--mute);margin-top:14px}
+
+@media (max-width:980px){
+ .tabs{display:none}.hero,.cols,.formwrap{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}
+ .cats,.sev{grid-template-columns:repeat(2,1fr)}.side{position:static}.row3{grid-template-columns:1fr}
+ .tr{grid-template-columns:60px 1fr 120px}.tr>:nth-child(n+4){display:none}
+ h1{font-size:30px}
+ .clogo>div:last-child,.me span:not(.av){display:none}.me{padding:3px}.topin{gap:10px;padding:10px 14px}.page{padding:20px 14px 80px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== v2 innovations ===== */
+.kib{display:flex;gap:14px;align-items:center;background:linear-gradient(90deg,#fff3e0,#fffaf3);border:1px solid #f1d9a0;border-radius:16px;padding:12px 16px;margin-bottom:16px;color:#6b4a07;flex-wrap:wrap}
+.kib .pulse{width:10px;height:10px;border-radius:50%;background:#c4861c;animation:pl 1.8s infinite;flex:none}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(196,134,28,.6)}70%{box-shadow:0 0 0 10px rgba(196,134,28,0)}100%{box-shadow:0 0 0 0 rgba(196,134,28,0)}}
+.kib b{color:#4d3505}
+.kib .grow{flex:1;min-width:240px}
+.timer{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;background:#e1f4ea;color:#1d7a49}
+.timer.warn{background:#fff3e0;color:#9a4a0c}
+.timer.bad{background:#fde7e7;color:#a42a2a}
+.timer .tk{font-variant-numeric:tabular-nums}
+.assist{display:grid;gap:10px;margin:-2px 0 14px}
+.assist:empty{display:none}
+.abox{border:1px solid #cddcec;background:#f3f7fb;border-radius:14px;padding:12px 14px;animation:fade .2s}
+.abox.kb{border-color:#cfe8da;background:#f2faf5}
+.abox h4{margin:0 0 6px;font-size:13px;display:flex;gap:8px;align-items:center}
+.arow{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed rgba(0,0,0,.09);font-size:13px;flex-wrap:wrap}
+.abox h4+.arow{border-top:0}
+.arow .t{flex:1;font-weight:600;min-width:160px}
+.draft{font-size:12px;color:var(--mute);display:inline-flex;gap:6px;align-items:center;margin-left:auto;font-weight:600}
+.thumb{background-size:cover;background-position:center}
+.now{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#eef3fa,#f7f9fc);border:1px solid #cddcec;border-radius:14px;padding:12px 14px;margin-bottom:16px;color:#1f3d5e}
+.now .dotlive{width:10px;height:10px;border-radius:50%;background:var(--blue);animation:pl2 1.6s infinite;flex:none}
+@keyframes pl2{50%{opacity:.3}}
+.now b{display:block}
+.banner.esc{background:#fde7e7;border:1px solid #f1c7c0;color:#7d1f1f}
+.banner.ok{background:#eef6f2;border:1px solid #cfe8da;color:#1f5b3c}
+.faces{display:flex;gap:10px;justify-content:center;margin:16px 0 8px}
+.face{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--white);display:grid;place-items:center;color:#cbbfae;transition:.15s}
+.face:hover{transform:translateY(-3px) scale(1.06)}
+.face.on{color:#c4861c;border-color:#e8c27a;background:#fff8ea}
+.face.on svg{fill:#e8a93a}
+.pal{top:12vh}
+.pal input{width:100%;border:0;outline:0;padding:18px 20px;font-size:16px;border-bottom:1px solid var(--line);background:none}
+.pal ul{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
+.pal li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer}
+.pal li.sel{background:var(--brand-soft)}
+.pal li small{margin-left:auto;color:var(--mute);white-space:nowrap}
+.pal .g{color:var(--mute);cursor:default}
+.search-trigger{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--mute);font-size:13px;white-space:nowrap}
+.search-trigger:hover{border-color:#d4cdc2}
+kbd{font:600 11px ui-monospace,Menlo,monospace;background:var(--line2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink2)}
+.rk{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.rkc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);display:flex;gap:16px;align-items:center}
+.rkc .big{font-family:var(--serif);font-size:36px;line-height:1}
+.rkc .lb{font-weight:700}
+.rkc small{color:var(--mute);display:block;font-size:12.5px}
+.rkc .up{color:#1d7a49;font-weight:700}
+.ring{width:74px;height:74px;position:relative;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--serif);font-size:19px}
+.bars{display:flex;align-items:flex-end;gap:16px;height:190px;padding:10px 8px 0;border-bottom:1px solid var(--line)}
+.bars .bc{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bars .b{width:100%;max-width:54px;border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,#c4551f,#a8431f);animation:grow .7s cubic-bezier(.2,.7,.2,1) both;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}}
+.bars .v{font-weight:800;font-size:13px}
+.blab{display:flex;gap:16px;padding:8px 8px 4px}
+.blab span{flex:1;text-align:center;font-size:12px;color:var(--mute)}
+.slat{width:100%;border-collapse:collapse}
+.slat td,.slat th{padding:11px 8px;border-bottom:1px solid var(--line2);text-align:left;font-size:13px}
+.slat th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.meter{height:8px;border-radius:99px;background:var(--line2);overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:8px}
+.meter i{display:block;height:100%;background:var(--green);border-radius:99px}
+.hl{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.hlc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.hlc .ki{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);margin-bottom:8px}
+.hlc b{display:block;margin-bottom:2px}
+.hlc span{color:var(--ink2);font-size:13px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0}
+.tg{width:38px;height:22px;border-radius:99px;background:#d6d0c6;position:relative;transition:.15s;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tg[aria-checked=true]{background:var(--green)}
+.tg[aria-checked=true]::after{left:19px}
+.prefgrid{display:grid;grid-template-columns:1fr 76px 76px 76px;align-items:center;gap:10px}
+.prefgrid .hd{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:700;text-align:center}
+.prefgrid .hd:first-child{text-align:left}
+.prefgrid .c{display:grid;place-items:center}
+@media (max-width:980px){.rk{grid-template-columns:1fr 1fr}.hl{grid-template-columns:1fr}.search-trigger kbd{display:none}.cols>*{min-width:0}.slat{display:block;overflow-x:auto}.lhead .field{order:9}.prefgrid{grid-template-columns:1fr 54px 54px 54px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="topin">
+  <div class="clogo"><div class="lg" id="clg">JC</div><div style="white-space:nowrap"><span id="cname">Jijiga City Administration</span><small>Support portal · Vistoria Tracker</small></div></div>
+  <nav class="tabs" id="tabs" aria-label="Portal sections"></nav>
+  <span class="grow"></span>
+  <div class="rolesw" role="group" aria-label="Sample: view as"><button id="rc" data-act="role" data-r="client">Client</button><button id="rt" data-act="role" data-r="team">Team</button></div>
+  <button class="search-trigger" data-act="palette" aria-label="Search (Ctrl K)"><span id="isrch"></span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn" aria-label="Notifications" data-act="toast" data-m="3 new updates on your tickets."><span id="ibell"></span><i class="dot"></i></button>
+  <button class="me" id="me" data-act="prefs" title="Notification settings"></button>
+</div></header>
+<div class="note"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span><b>Design sample v3.</b> Two clients, each with its own team. Nothing is saved or emailed.</span><span class="grow"></span><span style="font-weight:700">Viewing as:</span><span class="rolesw" role="group" aria-label="Sample: client"><button data-act="client" data-k="jc">Jijiga City</button><button data-act="client" data-k="am">Amanah Insurance</button></span></div></div>
+<main class="page" id="page"></main>
+<div id="layer"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+"use strict";
+const I={
+plus:'<path d="M12 5v14M5 12h14"/>',bell:'<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/>',
+bug:'<rect x="8" y="8" width="8" height="12" rx="4"/><path d="M12 8V4M4 13h4M16 13h4M5 7l3 3M19 7l-3 3M5 19l3-3M19 19l-3-3"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',q:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
+life:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
+inbox:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6l2-8Z"/>',alert:'<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.1"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',check:'<path d="m5 12 5 5 9-10"/>',
+x:'<path d="M6 6l12 12M18 6 6 18"/>',clip:'<path d="m20 12-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>',
+send:'<path d="m3 11 18-8-8 18-2-8-8-2Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/>',sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/>',chart:'<path d="M4 20V4M4 20h16M8 16v-5M13 16V8M18 16v-9"/>',zap:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+up:'<path d="M12 19V5M5 12l7-7 7 7"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+thumb:'<path d="M7 11v9H4v-9h3Zm0 0 4-8a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2l-1.5 7a2 2 0 0 1-2 1.5H7"/>',
+left:'<path d="m15 6-6 6 6 6"/>'};
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]||''}</svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const AVC={Abdirahman:'#2f6f62',Salman:'#a8431f',Talha:'#3f5f8a',Abdirazak:'#b07a1b',Bhavani:'#8a3b5c',Vignesh:'#6b4f9a',Divyashree:'#4d7a3a',Hodan:'#3f5f8a',Javied:'#8c5a2b'};
+const av=(n,s=24)=>`<span class="av" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.38)}px;background:${AVC[n]||'#8c5a2b'}">${n.slice(0,2).toUpperCase()}</span>`;
+const TODAY=new Date('2026-10-07T00:00:00');
+const dd=iso=>{if(!iso)return{t:'No due date',c:''};const n=Math.round((new Date(iso+'T00:00:00')-TODAY)/864e5);
+  if(n<0)return{t:`Overdue ${-n}d`,c:'over'};if(n===0)return{t:'Due today',c:'soon'};if(n<=3)return{t:`Due in ${n}d`,c:'soon'};
+  return{t:'Due '+new Date(iso+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}),c:''}};
+
+/* ---------- data ---------- */
+let PROJECT='Annual Tax';
+let MODULES=['Property Map','Tax Assessment','Payments & Receipts','Property Registration','Reports','User Access'];
+let TEAM=['Salman','Talha','Abdirazak','Vignesh'];
+const CATS=[['Bug / Defect','bug','Something is broken or gives a wrong result'],['Change Request','edit','Change how something works'],['Question','q','Ask how to do something'],['Support','life','Access, data or account help']];
+const SEV=[['Showstopper','#c8453b','System down or blocked. No workaround.','Response within 1 hour'],['Critical','#d0612a','Key feature broken, poor workaround.','Response within 4 hours'],['Major','#c4861c','Feature partly broken, workaround exists.','Response within 1 day'],['Minor','#5a6f8c','Cosmetic or small issue.','Response within 3 days']];
+const STATUS={submitted:['Submitted','st-submitted',0],progress:['In Progress','st-progress',1],info:['Waiting for you','st-info',1],review:['Pending your review','st-review',2],closed:['Closed','st-closed',3]};
+const SVC={Showstopper:'#c8453b',Critical:'#d0612a',Major:'#c4861c',Minor:'#5a6f8c'};
+let T=[
+ {id:'CT-1042',title:'Tax receipts are not printing after payment is collected',cat:'Bug / Defect',sev:'Showstopper',prio:'High',mod:'Payments & Receipts',status:'progress',created:'Oct 6',updated:'25 min ago',owner:'Salman',desc:'After the cashier collects payment, the receipt print button does nothing. Happens on all 3 counters since this morning.',
+  msgs:[['sys','Ticket submitted · Oct 6, 9:12 AM'],['Salman','Thanks, we can reproduce it. A fix is being tested now. I will update you within the hour.','Oct 6, 9:40 AM']]},
+ {id:'CT-1039',title:'Property map does not show the new subcity boundaries',cat:'Bug / Defect',sev:'Critical',prio:'High',mod:'Property Map',status:'info',created:'Oct 3',updated:'Yesterday',owner:'Talha',desc:'The 4 new subcities approved last month are not visible on the map.',
+  msgs:[['sys','Ticket submitted · Oct 3'],['Talha','We need the approved shapefiles to load the new boundaries. I have sent a request (DEP-61).','Oct 4']]},
+ {id:'CT-1035',title:'Add a "Mixed use" property type to the assessment form',cat:'Change Request',sev:'Major',prio:'Medium',mod:'Tax Assessment',status:'review',created:'Sep 28',updated:'2 days ago',owner:'Abdirazak',desc:'Some properties are both shop and residence. We need a Mixed use type with its own rate.',
+  msgs:[['sys','Ticket submitted · Sep 28'],['Abdirazak','Mixed use is now available on the assessment form, using the rate you shared. Please check and approve.','Oct 5']]},
+ {id:'CT-1031',title:'How do we export the monthly collection report to Excel?',cat:'Question',sev:'Minor',prio:'Low',mod:'Reports',status:'closed',created:'Sep 24',updated:'Sep 25',owner:'Vignesh',desc:'Finance needs the monthly collection report in Excel.',
+  msgs:[['sys','Ticket submitted · Sep 24'],['Vignesh','Open Reports > Monthly Collection, then click Export > Excel. Guide attached.','Sep 24'],['Abdirahman','Works, thank you.','Sep 25']]},
+ {id:'CT-1028',title:'New cashier cannot log in',cat:'Support',sev:'Major',prio:'Medium',mod:'User Access',status:'submitted',created:'Today',updated:'10 min ago',owner:null,desc:'New cashier Ahmed gets "account not active".',msgs:[['sys','Ticket submitted · Today, 8:05 AM']]}
+];
+let D=[
+ {id:'DEP-61',ticket:'CT-1039',title:'Please share the approved shapefiles for the 4 new subcities',from:'Talha',due:'2026-10-09',status:'open',raised:'Oct 4',
+  body:'To show the new subcity boundaries on the map we need the approved shapefiles (.shp, .shx, .dbf, .prj) for all 4 subcities. A zipped folder is fine.',files:['example-format.pdf'],msgs:[]},
+ {id:'DEP-58',ticket:'CT-1042',title:'Confirm the receipt printer model at the cashier counters',from:'Salman',due:'2026-10-06',status:'open',raised:'Oct 6',
+  body:'Can you confirm the printer make and model at counters 1 to 3? A photo of the label is enough.',files:[],msgs:[]},
+ {id:'DEP-52',ticket:'CT-1035',title:'Tax rate for Mixed use properties',from:'Abdirazak',due:'2026-09-30',status:'answered',raised:'Sep 29',
+  body:'What rate should apply to Mixed use properties?',files:[],msgs:[['Abdirahman','Use 1.5% of assessed value, approved by the finance office.','Sep 30']]}
+];
+const NOW0=Date.now();
+const X={'CT-1042':{resp:28,now:'Salman is testing a fix on the cashier counters.',eta:'Expected today, 1:00 PM'},'CT-1039':{resp:35,now:'Paused until you share the shapefiles (DEP-61).'},'CT-1035':{resp:50},'CT-1031':{resp:40},'CT-1028':{respDue:NOW0+(2*3600+58*60)*1000}};
+T.splice(2,0,{id:'CT-1036',title:'Daily collection totals differ from the bank statement',cat:'Bug / Defect',sev:'Critical',prio:'High',mod:'Reports',status:'progress',created:'Oct 5',updated:'3 hours ago',owner:'Talha',desc:'Totals for Oct 3 and Oct 4 are lower than the bank statement by about 2%.',msgs:[['sys','Ticket submitted · Oct 5'],['Talha','Thanks. I am comparing each payment with the bank file now.','Oct 5']],resp:22,late:6,now:'Talha is matching each payment against the bank file.'});
+T.forEach(t=>Object.assign(t,X[t.id]||{}));
+const RH={Showstopper:1,Critical:4,Major:24,Minor:72};
+let KNOWN={title:'Receipts are not printing at some cashier counters',state:'Fix being tested',eta:'Expected today, 1:00 PM',ticket:'CT-1042',n:3,me:false};
+const KB=[
+ {id:'KB-12',t:'Export any report to Excel',k:'export excel report monthly collection download',b:'Open Reports, choose the report, set the date range, then click Export > Excel. The file downloads in a few seconds.'},
+ {id:'KB-07',t:'Reset a password or unlock an account',k:'password login reset unlock account locked access active cannot',b:'Your administrator can open User Access > Users, select the person and click Reset password or Activate. New accounts must be activated before the first login.'},
+ {id:'KB-15',t:'Reprint a payment receipt',k:'receipt receipts print printing reprint payment cashier',b:'Open Payments & Receipts, search the payment number, then click Reprint. If nothing prints, check the printer is set as the default printer.'},
+ {id:'KB-03',t:'Add a new cashier user',k:'cashier user new access account login create',b:'Go to User Access > Users > Add user, choose the Cashier role and the counter. The user gets an email to set a password.'}];
+const PREF=[['A reply on my ticket',[1,1,0]],['The team needs my answer',[1,1,1]],['A fix is ready for my review',[1,1,0]],['Showstopper status updates',[1,1,1]],['Daily summary at 6:00 PM',[1,0,0]]];
+const S={role:'client',page:'home',filter:'open',q:'',form:null,drawer:null,dep:null,files:[],last:null};
+const CL={
+ jc:{key:'jc',name:'Jijiga City Administration',nick:'Jijiga City',short:'JC',grad:'linear-gradient(135deg,#2f6f62,#1e4e45)',contact:'Abdirahman',email:'abdirahman@jijigacity.gov',project:'Annual Tax',modules:MODULES,
+   team:[['Salman','Developer'],['Talha','Developer'],['Abdirazak','Developer'],['Vignesh','Project Manager']],dev:'Talha',T,D,known:KNOWN,others:['Finance office'],
+   rep:{met:[17,18],avg:'34 min',fast:'9 min',res:18,up:4,sat:4.7,n:15,weeks:[4,6,3,5],sev:[['Showstopper',2,'1 hour','26 min',2],['Critical',4,'4 hours','1h 40m',4],['Major',7,'1 day','5h 10m',6],['Minor',5,'3 days','1.2 days',5]],
+     h:['A Showstopper on payments (CT-1018) was fixed in 42 minutes.','Payments & Receipts, with 6 of 18 tickets. A training session could help.','Took 1.8 days on average. Faster answers mean faster fixes.']}},
+ am:{key:'am',name:'Amanah Insurance',nick:'Amanah Insurance',short:'AI',grad:'linear-gradient(135deg,#3f5f8a,#26406a)',contact:'Hodan',email:'hodan@amanahinsurance.com',project:'Insurance Core',
+   modules:['Policy Issuance','Claims','Underwriting','Premium Payments','Customer Portal','Reports'],
+   team:[['Javied','Developer'],['Divyashree','Developer'],['Bhavani','QA'],['Vignesh','Project Manager']],dev:'Javied',others:['Claims department'],known:null,
+   T:[
+    {id:'AM-2016',title:'How do agents download the monthly commission report?',cat:'Question',sev:'Minor',prio:'Low',mod:'Reports',status:'submitted',created:'Today',updated:'20 min ago',owner:null,desc:'Agents need the commission report for September.',msgs:[['sys','Ticket submitted · Today, 9:30 AM']],respDue:NOW0+26*3600*1000},
+    {id:'AM-2014',title:'Claims cannot be submitted when the policy has two vehicles',cat:'Bug / Defect',sev:'Critical',prio:'High',mod:'Claims',status:'progress',created:'Oct 6',updated:'1 hour ago',owner:'Javied',desc:'For motor policies with more than one vehicle, the Submit claim button stays disabled.',msgs:[['sys','Ticket submitted · Oct 6'],['Javied','Reproduced. The form only expects one vehicle. Working on it now.','Oct 6']],resp:18,now:'Javied is fixing the claim form for policies with several vehicles.',eta:'Expected tomorrow, 11:00 AM'},
+    {id:'AM-2011',title:'Premium receipt shows the wrong branch name',cat:'Bug / Defect',sev:'Minor',prio:'Low',mod:'Premium Payments',status:'review',created:'Oct 2',updated:'Yesterday',owner:'Divyashree',desc:'Receipts from the Jigjiga branch show "Head Office".',msgs:[['sys','Ticket submitted · Oct 2'],['Divyashree','Fixed. Receipts now show the branch of the cashier. Please check and approve.','Oct 6']],resp:45},
+    {id:'AM-2009',title:'Add a renewal reminder SMS 30 days before expiry',cat:'Change Request',sev:'Major',prio:'Medium',mod:'Policy Issuance',status:'info',created:'Sep 30',updated:'2 days ago',owner:'Javied',desc:'Customers should get an SMS 30 days before their policy expires.',msgs:[['sys','Ticket submitted · Sep 30'],['Javied','We need the approved SMS wording first (DEP-31).','Oct 5']],resp:60,now:'Paused until you confirm the SMS wording (DEP-31).'},
+    {id:'AM-2003',title:'Underwriter cannot see uploaded medical reports',cat:'Support',sev:'Major',prio:'Medium',mod:'Underwriting',status:'closed',created:'Sep 22',updated:'Sep 23',owner:'Divyashree',desc:'Medical reports uploaded by agents are not visible to underwriters.',msgs:[['sys','Ticket submitted · Sep 22'],['Divyashree','The underwriter role was missing the Documents permission. Added.','Sep 22'],['Hodan','Confirmed, thank you.','Sep 23']],resp:30}],
+   D:[
+    {id:'DEP-31',ticket:'AM-2009',title:'Please confirm the wording of the renewal reminder SMS',from:'Javied',due:'2026-10-10',status:'open',raised:'Oct 5',body:'Please send the exact SMS text (max 160 characters) approved by your marketing team, in English and Somali.',files:['sms-draft.docx'],msgs:[]},
+    {id:'DEP-29',ticket:'AM-2014',title:'Share 2 example policy numbers with several vehicles',from:'Javied',due:'2026-10-08',status:'open',raised:'Oct 6',body:'To test the fix we need 2 real policy numbers that have more than one vehicle.',files:[],msgs:[]}],
+   rep:{met:[11,12],avg:'41 min',fast:'12 min',res:12,up:2,sat:4.5,n:9,weeks:[2,4,3,3],sev:[['Showstopper',1,'1 hour','38 min',1],['Critical',3,'4 hours','2h 05m',3],['Major',5,'1 day','7h 30m',4],['Minor',3,'3 days','1.5 days',3]],
+     h:['A Critical claims issue (AM-1998) was fixed in 1 hour 50 minutes.','Claims, with 5 of 12 tickets. A short claims training could help.','Took 1.2 days on average. Faster answers mean faster fixes.']}}
+};
+let C=CL.jc;
+function useClient(k){C=CL[k];T=C.T;D=C.D;KNOWN=C.known;PROJECT=C.project;MODULES=C.modules;TEAM=C.team.map(x=>x[0]);Object.assign(S,{form:null,files:[],filter:'open',q:''})}
+
+/* ---------- shell ---------- */
+function renderTop(){
+  const need=D.filter(d=>d.status==='open').length;
+  const tabs=S.role==='client'?[['home','Home'],['tickets','My Tickets'],['actions','Action needed',need],['report','Service report'],['new','New ticket']]:[['team','Client tickets'],['setup','Clients & teams']];
+  $('#tabs').innerHTML=tabs.map(([k,l,b])=>`<button class="tab ${S.page===k?'on':''}" data-act="go" data-p="${k}" ${S.page===k?'aria-current="page"':''}>${l}${b?`<span class="bd">${b}</span>`:''}</button>`).join('');
+  $('#rc').classList.toggle('on',S.role==='client');$('#rt').classList.toggle('on',S.role==='team');
+  $('#ibell').innerHTML=ic('bell',18);$('#clg').textContent=C.short;$('#clg').style.background=C.grad;$('#cname').textContent=C.name;document.querySelectorAll('[data-act=client]').forEach(b=>b.classList.toggle('on',b.dataset.k===C.key));document.title=C.name+' – Support portal';$('#isrch').innerHTML=ic('search',15);
+  $('#me').innerHTML=S.role==='client'?`${av(C.contact,26)}${C.contact}`:S.page==='setup'?`${av('Vignesh',26)}Vignesh · PM`:`${av(C.dev,26)}${C.dev} · Developer`;
+}
+function render(){renderTop();({home:pHome,tickets:pTickets,actions:pActions,new:pNew,done:pDone,team:pTeam,report:pReport,setup:pSetup}[S.page])();window.scrollTo({top:0})}
+function go(p){S.page=p;render()}
+
+/* ---------- client: home ---------- */
+const itemT=t=>{const s=STATUS[t.status];return `<button class="item" style="--c:${SVC[t.sev]}" data-act="ticket" data-id="${t.id}">
+  <div class="it-top"><span class="tid">${t.id}</span><span class="pill sv-${t.sev}">${t.sev}</span><span class="pill pcat">${t.cat}</span><span class="st ${s[1]}">${s[0]}</span></div>
+  <div class="it-t">${esc(t.title)}</div>
+  <div class="it-m"><span>${ic('layers',13)}${t.mod}</span><span>${ic('clock',13)}Updated ${t.updated}</span>${t.owner?`<span>${av(t.owner,18)}${t.owner}</span>`:'<span>Being assigned</span>'}${timer(t)}</div>
+  <div class="mini" style="--c:${t.status==='closed'?'var(--green)':'var(--blue)'}">${[0,1,2,3].map(i=>`<i class="${i<=s[2]?'on':''}"></i>`).join('')}</div></button>`};
+const itemD=d=>{const x=dd(d.due);return `<button class="item need" data-act="dep" data-id="${d.id}">
+  <div class="it-top"><span class="tid">${d.id}</span><span class="pill" style="background:#fcefce;color:#8a5a06">Information needed</span><span class="st st-info">${x.t}</span></div>
+  <div class="it-t">${esc(d.title)}</div>
+  <div class="it-m"><span>${av(d.from,18)}From ${d.from}</span><span>${ic('link',13)}For ${d.ticket}</span><span>${ic('cal',13)}Raised ${d.raised}</span></div>
+  <div class="ask">${ic('send',14)} Reply now</div></button>`};
+function pHome(){
+  const open=T.filter(t=>t.status!=='closed'),need=D.filter(d=>d.status==='open'),rev=T.filter(t=>t.status==='review');
+  const h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  $('#page').innerHTML=`${knownBanner()}<section class="hero"><div><div class="kicker">Wednesday, 7 October 2026</div>
+    <h1>${g}, <em>${C.contact}</em>.</h1>
+    <p class="sub">${need.length||rev.length?`The team is waiting on <b>${need.length} answer${need.length===1?'':'s'}</b> from you, and <b>${rev.length} fix${rev.length===1?'':'es'}</b> ${rev.length===1?'is':'are'} ready for your review.`:'Nothing is waiting on you right now.'}</p></div>
+    <div class="cta"><button class="btn primary" data-act="go" data-p="new">${ic('plus',18)} Report an issue</button><div class="sla"><i></i>Support team online · Showstopper response within 1 hour</div></div></section>
+   <div class="kpis">
+    ${kpi('inbox','var(--blue)',open.length,'Open tickets','tickets')}
+    ${kpi('alert','var(--amber)',need.length,'Waiting for you','actions',need.length?'alert':'')}
+    ${kpi('eye','var(--violet)',rev.length,'Ready for your review','tickets')}
+    ${kpi('check','var(--green)',T.filter(t=>t.status==='closed').length,'Resolved this month','tickets')}</div>
+   <div class="cols">
+    <section class="panel"><div class="ph"><h2>Your open tickets</h2><span class="cnt">${open.length}</span><a data-act="go" data-p="tickets">View all</a></div>${open.slice(0,4).map(itemT).join('')}</section>
+    <section class="panel"><div class="ph"><h2>Action needed from you</h2><span class="cnt">${need.length}</span><a data-act="go" data-p="actions">View all</a></div>
+     ${need.length?need.map(itemD).join(''):`<div class="empty">${ic('check',28)}<div>All caught up. Nothing is waiting on you.</div></div>`}
+     ${rev.map(t=>`<button class="item" style="--c:var(--violet)" data-act="ticket" data-id="${t.id}"><div class="it-top"><span class="tid">${t.id}</span><span class="st st-review">Pending your review</span></div><div class="it-t">${esc(t.title)}</div><div class="ask" style="display:flex;gap:8px;margin-top:8px;font-weight:700;color:var(--violet);font-size:13px">${ic('thumb',14)} Approve or send back</div></button>`).join('')}
+    </section></div>`;
+}
+const kpi=(i,c,n,l,p,cls='')=>`<button class="kpi ${cls}" style="--c:${c}" data-act="go" data-p="${p}"><span class="ki">${ic(i,20)}</span><span><b>${n}</b><span>${l}</span></span></button>`;
+
+/* ---------- client: tickets ---------- */
+function pTickets(){
+  const f={open:t=>t.status!=='closed',info:t=>t.status==='info',review:t=>t.status==='review',closed:t=>t.status==='closed',all:()=>true};
+  const cnt=k=>T.filter(f[k]).length;
+  const list=T.filter(f[S.filter]).filter(t=>!S.q||(t.id+' '+t.title+' '+t.mod).toLowerCase().includes(S.q.toLowerCase()));
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">${PROJECT}</div><h1>My Tickets</h1></div><span class="grow"></span><button class="btn primary" data-act="go" data-p="new">${ic('plus',16)} New ticket</button></div>
+   <div class="toolbar"><label class="field">${ic('search',16)}<input id="q" placeholder="Search by number, title or module" value="${esc(S.q)}" aria-label="Search tickets"></label>
+    <div class="chips">${[['open','Open'],['info','Waiting for you'],['review','Pending your review'],['closed','Closed'],['all','All']].map(([k,l])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-k="${k}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div></div>
+   ${list.length?`<div class="grid">${list.map(itemT).join('')}</div>`:`<div class="panel empty">${ic('search',28)}<div>No tickets match. Try another filter.</div></div>`}`;
+}
+
+/* ---------- client: actions ---------- */
+function pActions(){
+  const open=D.filter(d=>d.status==='open'),done=D.filter(d=>d.status!=='open');
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">Requests from the technical team</div><h1>Action needed</h1><p class="sub" style="margin:6px 0 0">The team needs these answers to continue work on your tickets.</p></div></div>
+   <div class="grid">${open.map(itemD).join('')||`<div class="panel empty">${ic('check',28)}<div>All caught up.</div></div>`}</div>
+   ${done.length?`<div class="sect" style="margin-top:28px">Answered</div><div class="grid">${done.map(d=>`<button class="item" style="--c:var(--green)" data-act="dep" data-id="${d.id}"><div class="it-top"><span class="tid">${d.id}</span><span class="st st-closed">Answered</span></div><div class="it-t">${esc(d.title)}</div><div class="it-m"><span>${av(d.from,18)}From ${d.from}</span><span>${ic('link',13)}For ${d.ticket}</span></div></button>`).join('')}</div>`:''}`;
+}
+
+/* ---------- client: new ticket ---------- */
+function blankForm(){return{cat:'Bug / Defect',sev:'Major',prio:'Medium',mod:'',title:'',desc:'',steps:'',expected:''}}
+function pNew(){
+  const F=S.form??=blankForm(),bug=F.cat==='Bug / Defect',sv=SEV.find(s=>s[0]===F.sev);
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">New ticket</div><h1>Report an issue</h1><p class="sub" style="margin:6px 0 0">Tell us what happened. The right team is notified the moment you submit.</p></div></div>
+  <div class="formwrap"><form class="card" id="nf" novalidate>
+   <div class="step"><span class="n">1</span><b>What kind of ticket is this?</b><span class="draft" id="draft"></span></div>
+   <div class="cats" role="radiogroup" aria-label="Category">${CATS.map(([l,i,s])=>`<button type="button" class="cat ${F.cat===l?'on':''}" role="radio" aria-checked="${F.cat===l}" data-act="cat" data-v="${l}"><span class="ci">${ic(i,18)}</span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+   <div class="sep"></div>
+   <div class="step"><span class="n">2</span><b>How serious is it?</b></div>
+   <div class="sev" role="radiogroup" aria-label="Severity">${SEV.map(([l,c,s,r])=>`<button type="button" class="sv ${F.sev===l?'on':''}" style="--c:${c}" role="radio" aria-checked="${F.sev===l}" data-act="sev" data-v="${l}"><div class="bar"></div><b>${l}</b><small>${s}</small><span class="sl">${r}</span></button>`).join('')}</div>
+   <div class="row2" style="margin-top:16px">
+    <div class="fr"><label>Priority for your team</label><div class="seg" role="group" aria-label="Priority">${['Low','Medium','High'].map(p=>`<button type="button" class="${F.prio===p?'on':''}" data-act="prio" data-v="${p}">${p}</button>`).join('')}</div></div>
+    <div class="fr" id="fmod"><label for="mod">Module <span class="req">*</span></label><select id="mod"><option value="">Choose a module…</option>${MODULES.map(m=>`<option ${F.mod===m?'selected':''}>${m}</option>`).join('')}</select><div class="em">Choose the module where the issue happens.</div></div>
+   </div>
+   <div class="sep" style="margin-top:4px"></div>
+   <div class="step"><span class="n">3</span><b>Describe it</b><small>A clear title helps us act faster</small></div>
+   <div class="fr"><label>Project</label><div class="locked">${ic('lock',15)} ${PROJECT}<span class="muted" style="margin-left:auto;font-size:12px">Set from your account</span></div></div>
+   <div class="fr" id="ftitle"><label for="ti">Title <span class="req">*</span></label><input type="text" id="ti" maxlength="120" placeholder="e.g. Tax receipts are not printing after payment" value="${esc(F.title)}"><div class="em">Add a short title.</div><div class="hint"><span id="tc">${F.title.length}</span>/120</div></div>
+   <div class="assist" id="assist" aria-live="polite"></div>
+   <div class="fr" id="fdesc"><label for="de">Description <span class="req">*</span></label><textarea id="de" placeholder="What happened? Who is affected? Since when?">${esc(F.desc)}</textarea><div class="em">Please describe the issue.</div></div>
+   ${bug?`<div class="row2"><div class="fr"><label for="stp">Steps to reproduce</label><textarea id="stp" style="min-height:90px" placeholder="1. Open…&#10;2. Click…&#10;3. See error">${esc(F.steps)}</textarea></div>
+     <div class="fr"><label for="exp">What did you expect?</label><textarea id="exp" style="min-height:90px" placeholder="The receipt should print">${esc(F.expected)}</textarea></div></div>`:''}
+   <div class="fr"><label>Attachments</label><button type="button" class="drop" id="dropz" style="width:100%" data-act="attach">${ic('clip',20)}<div><b>Click to add files</b>, drag them here, or press <kbd>Ctrl V</kbd> to paste a screenshot</div><div style="font-size:12px">PNG, JPG, PDF, XLSX · up to 10 MB each</div></button><input type="file" id="fin" multiple hidden accept="image/*,.pdf,.xlsx,.xls,.docx,.csv,.zip">
+    <div class="files">${S.files.map((f,i)=>`<span class="file"><span class="thumb" ${f.url?`style="background-image:url(${f.url})"`:''}></span>${esc(f.name)}<button type="button" data-act="rmfile" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ic('x',14)}</button></span>`).join('')}</div></div>
+   <div class="fact"><button type="button" class="btn" data-act="go" data-p="home">Cancel</button><button type="button" class="btn primary" data-act="submit">${ic('send',16)} Submit ticket</button></div>
+  </form>
+  <aside class="side">
+   ${F.sev==='Showstopper'?`<div class="urgent">${ic('alert',20)}<div><b>Urgent ticket</b>The team, PM and on-call lead get an urgent email and are expected to respond within 1 hour.</div></div>`:''}
+   <div class="summary"><h3>Summary</h3>
+    <div class="srow"><span>Category</span><b>${F.cat}</b></div>
+    <div class="srow"><span>Severity</span><b><span class="pill sv-${F.sev}">${F.sev}</span></b></div>
+    <div class="srow"><span>Priority</span><b>${F.prio}</b></div>
+    <div class="srow"><span>Module</span><b>${F.mod||'<span class="muted">Not chosen</span>'}</b></div>
+    <div class="srow" style="border:0"><span>Expected response</span><b>${sv[3].replace('Response ','')}</b></div></div>
+   <div class="notify"><b>${ic('mail',15)} Who gets notified</b>Your dedicated ${C.nick} team (${TEAM.length} people)<div class="ppl">${TEAM.map(n=>av(n,28)).join('')}</div>You also get a confirmation email with your ticket number.</div>
+  </aside></div>`;
+  assist();
+}
+function readForm(){const F=S.form;if(!F||!$('#nf'))return;F.mod=$('#mod').value;F.title=$('#ti').value;F.desc=$('#de').value;if($('#stp')){F.steps=$('#stp').value;F.expected=$('#exp').value}}
+function submit(){
+  readForm();const F=S.form;let ok=true;
+  [['#ftitle',F.title.trim()],['#fdesc',F.desc.trim()],['#fmod',F.mod]].forEach(([s,v])=>{$(s).classList.toggle('err',!v);if(!v)ok=false});
+  if(!ok){document.querySelector('.fr.err input,.fr.err select,.fr.err textarea')?.focus();toast('Please fill in the highlighted fields.');return}
+  const id=(C.key==='am'?'AM-':'CT-')+(Math.max(...T.map(x=>+x.id.slice(3)))+1);
+  T.unshift({id,title:F.title.trim(),cat:F.cat,sev:F.sev,prio:F.prio,mod:F.mod,status:'submitted',created:'Today',updated:'Just now',owner:null,desc:F.desc.trim(),msgs:[['sys','Ticket submitted · Just now']],respDue:Date.now()+RH[F.sev]*3600000});
+  S.last=id;S.form=null;S.files=[];go('done');
+}
+function pDone(){
+  const t=T.find(x=>x.id===S.last),sv=SEV.find(s=>s[0]===t.sev);
+  $('#page').innerHTML=`<div class="success"><div class="tick">${ic('check',36)}</div><div class="kicker">Ticket submitted</div><div class="num">${t.id}</div>
+   <p class="sub" style="margin:0">${esc(t.title)}</p>
+   <p style="margin:14px 0 0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap"><span class="pill sv-${t.sev}">${t.sev}</span><span class="pill pcat">${t.cat}</span><span class="pill pcat">${t.mod}</span></p>
+   <ol><li>We emailed a confirmation to <b>${C.email}</b>.</li><li>The ${PROJECT} technical team was notified${t.sev==='Showstopper'?' as <b>urgent</b>':''}.</li><li>Expected first response: <b>${sv[3].replace('Response ','')}</b>.</li><li>You get an email at every status change.</li></ol>
+   <div style="display:flex;gap:10px;justify-content:center"><button class="btn" data-act="ticket" data-id="${t.id}">View ticket</button><button class="btn primary" data-act="go" data-p="home">Back to home</button></div></div>`;
+}
+
+/* ---------- drawers ---------- */
+function stepper(st){const cur=STATUS[st][2],L=['Submitted','In progress','Resolved','Closed'];
+  return `<div class="stepper" aria-label="Progress">${L.map((l,i)=>`<div class="sp ${i<cur||st==='closed'?'done':''} ${i===cur&&st!=='closed'?'cur':''}"><span class="n">${i<cur||st==='closed'?ic('check',13):i+1}</span>${l}</div>${i<3?`<span class="ln ${i<cur?'done':''}"></span>`:''}`).join('')}</div>`}
+function thread(msgs){return `<div class="thread">${msgs.map(m=>m[0]==='sys'?`<div class="msg sys"><span>${esc(m[1])}</span></div>`:`<div class="msg ${m[0]===C.contact?'me':''}">${av(m[0],30)}<div class="bub"><div class="who"><b>${m[0]==='Abdirahman'?'You':m[0]}</b> · ${m[2]}</div>${esc(m[1])}</div></div>`).join('')}</div>`}
+function openTicket(id){
+  const t=T.find(x=>x.id===id);S.drawer=id;const s=STATUS[t.status];const dep=D.find(d=>d.ticket===id&&d.status==='open');
+  $('#layer').innerHTML=`<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Ticket ${t.id}">
+   <div class="dh"><span class="tid">${t.id}</span><span class="pill sv-${t.sev}">${t.sev}</span><span class="pill pcat">${t.cat}</span><span class="grow"></span><span class="st ${s[1]}" style="margin:0">${s[0]}</span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x',16)}</button></div>
+   <div class="db"><h2>${esc(t.title)}</h2>${stepper(t.status)}
+    ${t.now&&t.status!=='closed'?`<div class="now"><span class="dotlive"></span><div><b>What's happening now</b>${esc(t.now)}${t.eta?` <span style="font-weight:700">${t.eta}</span>`:''}</div></div>`:''}
+    ${t.respDue&&t.status!=='closed'?`<div class="now"><span class="dotlive"></span><div><b>We have your ticket</b>A team member will reply soon. ${timer(t)}</div></div>`:''}
+    ${t.late&&!t.escalated?`<div class="banner esc">${ic('alert',20)}<div><b>The resolution target passed ${t.late} hours ago</b>You can escalate this to the project manager.<br><button class="btn sm dark" style="margin-top:8px" data-act="escalate" data-id="${t.id}">${ic('zap',14)} Escalate to PM</button></div></div>`:''}
+    ${t.escalated?`<div class="banner ok">${ic('check',20)}<div><b>Escalated to Vignesh (Project Manager)</b>You will get a reply within 1 hour.</div></div>`:''}
+    ${dep?`<div class="banner amber">${ic('alert',20)}<div><b>The team needs information from you</b>${esc(dep.title)}<br><button class="btn sm" style="margin-top:8px" data-act="dep" data-id="${dep.id}">Answer ${dep.id}</button></div></div>`:''}
+    ${t.status==='review'?`<div class="banner violet">${ic('eye',20)}<div><b>Fix ready for your review</b>Please check it and approve, or send it back with a comment.</div></div>`:''}
+    <dl class="props"><dt>Module</dt><dd>${t.mod}</dd><dt>Priority</dt><dd>${t.prio}</dd><dt>Assigned to</dt><dd>${t.owner?av(t.owner,22)+t.owner:'<span class="muted">Being assigned</span>'}</dd><dt>Submitted</dt><dd>${t.created}</dd></dl>
+    <div class="sect">Description</div><div class="desc">${esc(t.desc)}</div>
+    <div class="sect">Conversation</div>${thread(t.msgs)}
+    ${t.status!=='closed'?`<div class="reply"><textarea id="rp" placeholder="Add a comment for the team…" aria-label="Comment"></textarea><div class="ra"><button class="btn sm" data-act="toast" data-m="File picker opens here.">${ic('clip',14)} Attach</button><span class="grow"></span><button class="btn sm dark" data-act="tcomment" data-id="${t.id}">${ic('send',14)} Send</button></div></div>`:''}
+   </div>
+   ${t.status==='review'?`<div class="df" id="revbar"><button class="btn green" data-act="approve" data-id="${t.id}">${ic('check',16)} Approve and close</button><button class="btn" data-act="reject" data-id="${t.id}">Send back</button></div>`:''}
+  </aside>`;
+}
+function openDep(id){
+  const d=D.find(x=>x.id===id),x=dd(d.due),t=T.find(y=>y.id===d.ticket);S.dep=id;
+  $('#layer').innerHTML=`<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Request ${d.id}">
+   <div class="dh"><span class="tid">${d.id}</span><span class="pill" style="background:#fcefce;color:#8a5a06">Information needed</span><span class="grow"></span>${d.status==='open'?`<span class="st st-info due ${x.c}" style="margin:0">${x.t}</span>`:'<span class="st st-closed" style="margin:0">Answered</span>'}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x',16)}</button></div>
+   <div class="db"><h2>${esc(d.title)}</h2>
+    <dl class="props"><dt>Requested by</dt><dd>${av(d.from,22)}${d.from} · Technical team</dd><dt>For ticket</dt><dd><a style="color:var(--brand-ink);cursor:pointer" data-act="ticket" data-id="${t.id}">${t.id} ${esc(t.title)}</a></dd><dt>Raised</dt><dd>${d.raised}</dd><dt>Reply by</dt><dd>${new Date(d.due+'T00:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</dd></dl>
+    <div class="sect">What the team needs</div><div class="desc">${esc(d.body)}</div>
+    ${d.files.length?`<div class="files">${d.files.map(f=>`<span class="file"><span class="thumb"></span>${esc(f)}</span>`).join('')}</div>`:''}
+    ${d.msgs.length?`<div class="sect">Replies</div>${thread(d.msgs)}`:''}
+    ${d.status==='open'?`<div class="sect">Your reply</div><div class="qr">${['Here is the information','I need more time','This is not available','Please call me'].map(q=>`<button data-act="qr" data-v="${q}">${q}</button>`).join('')}</div>
+     <div class="reply"><textarea id="dr" placeholder="Type your answer…" aria-label="Your reply"></textarea><div class="ra"><button class="btn sm" data-act="dattach">${ic('clip',14)} Attach files</button><span class="files" id="dfiles" style="margin:0"></span><span class="grow"></span></div></div>`:''}
+   </div>
+   ${d.status==='open'?`<div class="df"><span class="muted" style="font-size:12.5px">${d.from} is emailed when you reply.</span><span class="grow"></span><button class="btn primary" data-act="dsend" data-id="${d.id}">${ic('send',16)} Send reply</button></div>`:''}
+  </aside>`;
+}
+function close(){$('#layer').innerHTML='';S.drawer=null;S.dep=null}
+
+/* ---------- team view ---------- */
+function pTeam(){
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">Team view · ${C.name} · ${PROJECT}</div><h1>Client tickets</h1><p class="sub" style="margin:6px 0 0">Raise a request when you need something from the client. They get an email and see it under "Action needed".</p><p class="muted" style="margin:6px 0 0;display:flex;gap:6px;align-items:center">${ic('lock',14)} You are on the ${C.nick} team, so you only see ${C.nick} tickets.</p></div></div>
+   <div class="ttable"><div class="tr h"><span>#</span><span>Title</span><span>Severity</span><span>Module</span><span>Status</span><span>Open requests</span><span></span></div>
+   ${T.map(t=>{const s=STATUS[t.status],n=D.filter(d=>d.ticket===t.id&&d.status==='open').length;return `<div class="tr"><span class="tid">${t.id}</span><span class="t" title="${esc(t.title)}">${esc(t.title)}</span><span><span class="pill sv-${t.sev}">${t.sev}</span></span><span class="muted">${t.mod}</span><span><span class="st ${s[1]}" style="margin:0">${({info:'Waiting on client',review:'Client reviewing'}[t.status]||s[0])}</span></span><span>${n?`<span class="pill" style="background:#fcefce;color:#8a5a06">${n} waiting on client</span>`:'<span class="muted">None</span>'}</span><span>${t.status!=='closed'?`<button class="btn sm" data-act="raise" data-id="${t.id}">${ic('link',14)} Request info</button>`:''}</span></div>`}).join('')}</div>`;
+}
+function openRaise(id){
+  const t=T.find(x=>x.id===id);
+  $('#layer').innerHTML=`<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="Request information from client">
+   <div class="mh">Request information from the client<button class="icon-btn" data-act="close" aria-label="Close">${ic('x',16)}</button></div>
+   <div class="mb"><div class="fr"><label>For ticket</label><div class="locked">${ic('link',15)} ${t.id} · ${esc(t.title)}</div></div>
+    <div class="fr" id="rq1"><label for="rqt">What do you need? <span class="req">*</span></label><input type="text" id="rqt" placeholder="e.g. Please share the approved shapefiles"><div class="em">Add a short request title.</div></div>
+    <div class="fr"><label for="rqd">Details</label><textarea id="rqd" placeholder="Explain exactly what you need and in which format"></textarea></div>
+    <div class="row2"><div class="fr"><label for="rqto">Send to</label><select id="rqto"><option>${C.contact} (key contact)</option><option>${C.others[0]}</option></select></div>
+     <div class="fr"><label for="rqdue">Reply by</label><input type="date" id="rqdue" value="2026-10-10"></div></div>
+    <div class="fr"><label>Attachments</label><button type="button" class="drop" style="width:100%;padding:12px" data-act="toast" data-m="File picker opens here.">${ic('clip',16)} <b>Add a file</b> (example or template)</button></div>
+    <div class="notify" style="margin-top:4px">${ic('mail',14)} The client gets an email with a direct link to reply. You are emailed when they answer.</div></div>
+   <div class="mf"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="raisesend" data-id="${t.id}">${ic('send',16)} Send request</button></div></div>`;
+  setTimeout(()=>$('#rqt').focus(),0);
+}
+
+/* ---------- toast ---------- */
+function toast(m){const e=document.createElement('div');e.className='toast';e.innerHTML=ic(/please|first|type an/i.test(m)?'alert':'check',16)+'<span>'+m+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),4200)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(S.page==='new'&&!['submit'].includes(a))readForm();
+  switch(a){
+   case 'go':close();go(el.dataset.p);break;
+   case 'role':S.role=el.dataset.r;close();go(S.role==='client'?'home':'team');break;
+   case 'filter':S.filter=el.dataset.k;pTickets();break;
+   case 'ticket':openTicket(id);break;
+   case 'dep':openDep(id);break;
+   case 'close':close();break;
+   case 'cat':S.form.cat=el.dataset.v;pNew();break;
+   case 'sev':S.form.sev=el.dataset.v;pNew();break;
+   case 'prio':S.form.prio=el.dataset.v;pNew();break;
+   case 'attach':$('#fin').click();break;
+   case 'rmfile':S.files.splice(+el.dataset.i,1);pNew();break;
+   case 'submit':submit();break;
+   case 'toast':toast(el.dataset.m);break;
+   case 'tcomment':{const v=$('#rp').value.trim();if(!v){$('#rp').focus();break}T.find(x=>x.id===id).msgs.push([C.contact,v,'Just now']);openTicket(id);toast('Comment sent. The team has been notified.');break}
+   case 'approve':{const t=T.find(x=>x.id===id);t.status='closed';t.updated='Just now';t.msgs.push(['sys','You approved the fix · Ticket closed']);close();render();openCsat(id);break}
+   case 'reject':{const bar=$('#revbar');bar.innerHTML=`<div style="width:100%"><b style="font-size:13px">Why are you sending it back?</b><div class="qr">${['Not fixed','Only partly fixed','New problem appeared','Need more info'].map(q=>`<button data-act="rr" data-v="${q}">${q}</button>`).join('')}</div><textarea id="rrt" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:60px" placeholder="Add details (optional)"></textarea><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn" data-act="ticket" data-id="${id}">Cancel</button><button class="btn dark" data-act="rejectsend" data-id="${id}">Send back to team</button></div></div>`;break}
+   case 'rr':el.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===el));break;
+   case 'rejectsend':{const t=T.find(x=>x.id===id),r=document.querySelector('.qr button.on')?.dataset.v||'Sent back';t.status='progress';t.updated='Just now';t.msgs.push([C.contact,r+($('#rrt').value.trim()?': '+$('#rrt').value.trim():''),'Just now']);close();render();toast(`${id} sent back to ${t.owner}.`);break}
+   case 'qr':{const ta=$('#dr');ta.value=el.dataset.v+(el.dataset.v.endsWith('information')?': ':'. ');ta.focus();break}
+   case 'dattach':{const f=$('#dfiles');f.insertAdjacentHTML('beforeend',`<span class="file"><span class="thumb"></span>subcity-shapefiles.zip</span>`);break}
+   case 'dsend':{const v=$('#dr').value.trim();if(!v&&!$('#dfiles').children.length){$('#dr').focus();toast('Type an answer or attach a file first.');break}
+     const d=D.find(x=>x.id===id);d.msgs.push([C.contact,v||'File attached.','Just now']);d.status='answered';
+     const t=T.find(x=>x.id===d.ticket);if(t.status==='info'&&!D.some(x=>x.ticket===t.id&&x.status==='open')){t.status='progress';t.updated='Just now'}
+     close();render();toast(`Reply sent. ${d.from} has been emailed.`);break}
+   case 'affected':KNOWN.me=true;KNOWN.n++;render();toast(`You are following ${KNOWN.ticket}. We will email you when it is fixed.`);break;
+   case 'follow':{S.form=null;S.files=[];go('tickets');openTicket(id);toast(`You are now following ${id}. No new ticket needed.`);break}
+   case 'kb':openKb(id);break;
+   case 'solved':close();S.form=null;S.files=[];go('home');toast('Great, glad it is sorted. No ticket needed.');break;
+   case 'escalate':{const t=T.find(x=>x.id===id);t.escalated=true;t.msgs.push(['sys','You escalated this to Vignesh (PM) · Just now']);openTicket(id);toast('Escalated to Vignesh (PM). Expect a reply within 1 hour.');break}
+   case 'star':{const v=+el.dataset.v;S.star=v;document.querySelectorAll('#stars .face').forEach(b=>b.classList.toggle('on',+b.dataset.v<=v));$('#stl').textContent=['','Very unhappy','Unhappy','Okay','Happy','Delighted'][v];break}
+   case 'csat':close();toast(S.star?`Thanks for the ${S.star}-star rating. Your feedback goes to the team.`:'Thanks for your feedback.');S.star=0;break;
+   case 'palette':openPal();break;
+   case 'prefs':openPrefs();break;
+   case 'tg':{const on=el.getAttribute('aria-checked')!=='true';el.setAttribute('aria-checked',on);PREF[+el.dataset.i][1][+el.dataset.j]=on?1:0;break}
+   case 'tg1':el.setAttribute('aria-checked',el.getAttribute('aria-checked')!=='true');break;
+   case 'prefsave':close();toast('Notification settings saved.');break;
+   case 'client':useClient(el.dataset.k);close();go(S.role==='client'?'home':(S.page==='setup'?'setup':'team'));toast(`Now viewing as ${C.name}.`);break;
+   case 'raise':openRaise(id);break;
+   case 'raisesend':{const v=$('#rqt').value.trim();$('#rq1').classList.toggle('err',!v);if(!v){$('#rqt').focus();break}
+     const n='DEP-'+(Math.max(0,...Object.values(CL).flatMap(c=>c.D.map(x=>+x.id.slice(4))))+1);D.unshift({id:n,ticket:id,title:v,from:C.dev,due:$('#rqdue').value||null,status:'open',raised:'Today',body:$('#rqd').value.trim()||v,files:[],msgs:[]});
+     const t=T.find(x=>x.id===id);if(t.status!=='review')t.status='info';close();pTeam();toast(`${n} sent. ${C.contact} has been emailed. Switch to Client view to see it.`);break}
+  }
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){S.q=e.target.value;const p=e.target.selectionStart;pTickets();const q=$('#q');q.focus();q.setSelectionRange(p,p)}
+  if(e.target.id==='ti'){$('#tc').textContent=e.target.value.length;e.target.closest('.fr').classList.remove('err');assist();draftSaved()}
+  if(['de','stp','exp'].includes(e.target.id))draftSaved();
+  if(e.target.id==='pq'){palSel=0;drawPal()}
+  if(e.target.id==='de')e.target.closest('.fr').classList.remove('err');
+});
+document.addEventListener('change',e=>{if(e.target.id==='mod'){readForm();pNew()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+/* ===== v2 innovations ===== */
+const STOP=new Set('the this that with from have when after before into does dont cant cannot not are was were for and our your what how why who where there their they them some all any been being also just only still more most very will would should could about please need needs'.split(' '));
+const toks=s=>[...new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=4&&!STOP.has(w)))];
+const sim=(a,b)=>{const B=toks(b);return toks(a).filter(w=>B.some(x=>x.slice(0,5)===w.slice(0,5))).length};
+function knownBanner(){const k=KNOWN;if(!k)return '';return `<div class="kib" role="status"><span class="pulse"></span><div class="grow"><b>Known issue:</b> ${esc(k.title)} · <b>${k.state}</b> · ${k.eta}<div style="font-size:12.5px;opacity:.85">${k.n} people from your office are following this. No need to report it again.</div></div><button class="btn sm" data-act="ticket" data-id="${k.ticket}">See updates</button>${k.me?`<span class="timer">${ic('check',12)} You are following</span>`:`<button class="btn sm dark" data-act="affected">I'm affected too</button>`}</div>`}
+function fmtLeft(ms){if(ms<=0){const m=Math.round(-ms/60000);return 'First reply overdue by '+(m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m')}const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return 'First reply due in '+(h>=24?`${Math.floor(h/24)}d ${h%24}h`:h?`${h}h ${m}m`:`${m}m ${String(ss).padStart(2,'0')}s`)}
+function timer(t){if(t.status==='closed')return '';if(t.late)return `<span class="timer bad">${ic('alert',12)}Target passed ${t.late}h ago</span>`;if(t.respDue){const r=t.respDue-Date.now();return `<span class="timer ${r<0?'bad':'warn'}" data-due="${t.respDue}">${ic('clock',12)}<span class="tk">${fmtLeft(r)}</span></span>`}if(t.resp)return `<span class="timer">${ic('check',12)}Replied in ${t.resp} min</span>`;return ''}
+setInterval(()=>document.querySelectorAll('[data-due]').forEach(el=>{const r=+el.dataset.due-Date.now();el.querySelector('.tk').textContent=fmtLeft(r);el.classList.toggle('bad',r<0)}),1000);
+function assist(){const el=$('#assist');if(!el)return;const F=S.form,ti=($('#ti')?.value||'');
+  const n=toks(ti).length;if(!n){el.innerHTML='';return}
+  const dups=T.filter(t=>t.status!=='closed').map(t=>[t,sim(ti,t.title)]).filter(x=>x[1]>=2||(x[1]>=1&&n<=2)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  const arts=KB.map(a=>[a,sim(ti,a.k+' '+a.t)]).filter(x=>x[1]>=1).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  let h='';
+  if(dups.length)h+=`<div class="abox"><h4>${ic('link',15)} This may already be reported</h4>${dups.map(t=>`<div class="arow"><span class="tid">${t.id}</span><span class="t">${esc(t.title)}</span><span class="st ${STATUS[t.status][1]}" style="margin:0">${STATUS[t.status][0]}</span><button type="button" class="btn sm" data-act="follow" data-id="${t.id}">Same issue, follow it</button></div>`).join('')}</div>`;
+  if(arts.length)h+=`<div class="abox kb"><h4>${ic('sparkle',15)} These guides may solve it right away</h4>${arts.map(a=>`<div class="arow"><span class="tid">${a.id}</span><span class="t">${esc(a.t)}</span><button type="button" class="btn sm" data-act="kb" data-id="${a.id}">Read guide</button></div>`).join('')}</div>`;
+  el.innerHTML=h}
+let dT;function draftSaved(){const d=$('#draft');if(!d)return;d.innerHTML=`${ic('clock',13)} Saving…`;clearTimeout(dT);dT=setTimeout(()=>{const x=$('#draft');if(x)x.innerHTML=`${ic('check',13)} Draft saved`},700)}
+function addFiles(list){const arr=[...list];arr.forEach(f=>{const o={name:f.name&&f.name!=='image.png'?f.name:'pasted-screenshot-'+(S.files.length+1)+'.png'};S.files.push(o);if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>{o.url=r.result;if(S.page==='new'){readForm();pNew()}};r.readAsDataURL(f)}});if(S.page==='new'){readForm();pNew()}toast(`${arr.length} file${arr.length>1?'s':''} attached.`)}
+document.addEventListener('change',e=>{if(e.target.id==='fin'&&e.target.files.length)addFiles(e.target.files)});
+document.addEventListener('paste',e=>{if(S.page!=='new')return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}});
+document.addEventListener('dragover',e=>{const d=e.target.closest?.('#dropz');if(d){e.preventDefault();d.style.borderColor='var(--brand)'}});
+document.addEventListener('drop',e=>{const d=e.target.closest?.('#dropz');if(d){e.preventDefault();if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)}});
+function openKb(id){const a=KB.find(x=>x.id===id);$('#layer').innerHTML=`<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(a.t)}"><div class="mh"><span style="display:flex;gap:8px;align-items:center">${ic('sparkle',16)} Help guide ${a.id}</span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x',16)}</button></div><div class="mb"><h2 style="margin-bottom:10px">${esc(a.t)}</h2><p style="color:var(--ink2);font-size:15px">${esc(a.b)}</p></div><div class="mf"><span class="muted" style="margin-right:auto;font-size:12.5px">Did this solve it?</span><button class="btn" data-act="close">No, continue my ticket</button><button class="btn green" data-act="solved">${ic('check',16)} Yes, solved</button></div></div>`}
+function openCsat(id){S.star=0;$('#layer').innerHTML=`<div class="scrim" data-act="close"></div><div class="modal" style="width:min(480px,94vw)" role="dialog" aria-modal="true" aria-label="Rate the support"><div class="mb" style="text-align:center;padding:28px 24px 18px"><div class="tick" style="width:56px;height:56px">${ic('check',28)}</div><h2>${id} is closed</h2><p class="muted" style="margin:6px 0 0">How happy are you with how we handled it?</p><div class="faces" id="stars">${[1,2,3,4,5].map(n=>`<button class="face" data-act="star" data-v="${n}" aria-label="${n} star${n>1?'s':''}">${ic('star',26)}</button>`).join('')}</div><div id="stl" class="muted" style="min-height:22px;font-weight:700"></div><textarea id="csc" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;min-height:70px" placeholder="Anything we could do better? (optional)"></textarea></div><div class="mf"><button class="btn" data-act="close">Skip</button><button class="btn primary" data-act="csat">Send feedback</button></div></div>`}
+let palSel=0,palItems=[];
+function palList(q){q=q.toLowerCase().trim();const A=[
+  ['Report a new issue','Action',()=>go('new')],['Open Action needed','Action',()=>go('actions')],['Open Service report','Action',()=>go('report')],['Notification settings','Action',()=>openPrefs()],
+  ...T.map(t=>[`${t.id} ${t.title}`,STATUS[t.status][0],()=>openTicket(t.id)]),
+  ...D.map(d=>[`${d.id} ${d.title}`,d.status==='open'?'Needs your answer':'Answered',()=>openDep(d.id)]),
+  ...KB.map(a=>[a.t,'Help guide',()=>openKb(a.id)])];
+  return A.filter(a=>!q||q.split(/\s+/).every(w=>(a[0]+' '+a[1]).toLowerCase().includes(w))).slice(0,10)}
+function openPal(){if(S.role!=='client'){toast('Search is part of the client view in this sample.');return}$('#layer').innerHTML=`<div class="scrim" data-act="close"></div><div class="modal pal" role="dialog" aria-modal="true" aria-label="Search"><input id="pq" placeholder="Search tickets, requests, help guides or actions…" aria-label="Search" autocomplete="off"><ul id="pl" role="listbox"></ul></div>`;palSel=0;drawPal();$('#pq').focus()}
+function drawPal(){palItems=palList($('#pq').value);$('#pl').innerHTML=palItems.map((a,i)=>`<li role="option" aria-selected="${i===palSel}" class="${i===palSel?'sel':''}" data-pi="${i}">${esc(a[0])}<small>${esc(a[1])}</small></li>`).join('')||'<li class="g">No results</li>'}
+function runPal(i){const a=palItems[i];if(!a)return;close();a[2]()}
+document.addEventListener('click',e=>{const li=e.target.closest('#pl li[data-pi]');if(li)runPal(+li.dataset.pi)});
+function openPrefs(){$('#layer').innerHTML=`<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="Notification settings"><div class="mh">Notification settings<button class="icon-btn" data-act="close" aria-label="Close">${ic('x',16)}</button></div><div class="mb"><p class="muted" style="margin-top:0">Choose how you hear from the support team.</p><div class="prefgrid"><span class="hd">Notify me when</span><span class="hd">Email</span><span class="hd">WhatsApp</span><span class="hd">SMS</span>${PREF.map((p,i)=>`<span style="font-weight:600">${p[0]}</span>${p[1].map((v,j)=>`<span class="c"><button class="tg" role="switch" aria-checked="${!!v}" aria-label="${p[0]} by ${['Email','WhatsApp','SMS'][j]}" data-act="tg" data-i="${i}" data-j="${j}"></button></span>`).join('')}`).join('')}</div><div class="sw" style="margin-top:12px;border-top:1px solid var(--line2);padding-top:14px"><span><b>Quiet hours</b><br><span class="muted" style="font-size:12.5px">No WhatsApp or SMS from 10 PM to 7 AM, except Showstoppers</span></span><button class="tg" role="switch" aria-checked="true" aria-label="Quiet hours" data-act="tg1"></button></div></div><div class="mf"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="prefsave">Save settings</button></div></div>`}
+function ring(p,c,label){const C=201;return `<div class="ring"><svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" fill="none" stroke="var(--line2)" stroke-width="8"/><circle cx="37" cy="37" r="32" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}"/></svg><b>${label}</b></div>`}
+function pReport(){
+  const W=[['Sep 1–7',4],['Sep 8–14',6],['Sep 15–21',3],['Sep 22–30',5]],mx=6;
+  const R=[['Showstopper',2,'1 hour','26 min',2],['Critical',4,'4 hours','1h 40m',4],['Major',7,'1 day','5h 10m',6],['Minor',5,'3 days','1.2 days',5]];
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">Service report · September 2026</div><h1>How we performed for you</h1><p class="sub" style="margin:6px 0 0">Sample numbers. In the real app these come live from your tickets.</p></div><span class="grow"></span><label class="field"><span class="k">Month</span><select aria-label="Month"><option>September 2026</option><option>August 2026</option></select></label><button class="btn" data-act="toast" data-m="PDF downloaded (sample).">Download PDF</button><button class="btn primary" data-act="toast" data-m="Report emailed to your team (sample).">${ic('mail',16)} Email to my team</button></div>
+  <div class="rk">
+   <div class="rkc">${ring(17/18,'var(--green)','94%')}<div><div class="lb">Targets met</div><small>17 of 18 tickets on time</small></div></div>
+   <div class="rkc"><div><div class="big">34 min</div><div class="lb">Average first reply</div><small>Fastest: 9 min</small></div></div>
+   <div class="rkc"><div><div class="big">18</div><div class="lb">Tickets resolved</div><small><span class="up">▲ 4</span> compared with August</small></div></div>
+   <div class="rkc">${ring(4.7/5,'#c4861c','4.7')}<div><div class="lb">Satisfaction</div><small>Out of 5, from 15 ratings</small></div></div></div>
+  <div class="cols">
+   <section class="panel" style="padding-bottom:16px"><div class="ph"><h2>Tickets resolved per week</h2></div><div class="bars">${W.map(([l,v],i)=>`<div class="bc"><span class="v">${v}</span><span class="b" style="height:${v/mx*82}%;animation-delay:${i*90}ms"></span></div>`).join('')}</div><div class="blab">${W.map(([l])=>`<span>${l}</span>`).join('')}</div></section>
+   <section class="panel" style="padding-bottom:12px"><div class="ph"><h2>Response targets by severity</h2></div><table class="slat"><thead><tr><th>Severity</th><th>Tickets</th><th>Target</th><th>Average</th><th>On time</th></tr></thead><tbody>${R.map(([s,n,tg,a,ok])=>`<tr><td><span class="pill sv-${s}">${s}</span></td><td><b>${n}</b></td><td class="muted">${tg}</td><td>${a}</td><td style="white-space:nowrap"><span class="meter"><i style="width:${ok/n*100}%;${ok<n?'background:#c4861c':''}"></i></span><b>${ok}/${n}</b></td></tr>`).join('')}</tbody></table></section></div>
+  <div class="hl">
+   <div class="hlc"><div class="ki">${ic('zap',18)}</div><b>Fastest fix</b><span>A Showstopper on payments (CT-1018) was fixed in 42 minutes.</span></div>
+   <div class="hlc"><div class="ki">${ic('layers',18)}</div><b>Most reported module</b><span>Payments & Receipts, with 6 of 18 tickets. A training session could help.</span></div>
+   <div class="hlc"><div class="ki">${ic('clock',18)}</div><b>Your answers to the team</b><span>Took 1.8 days on average. Faster answers mean faster fixes.</span></div></div>`;
+}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal();return}
+  if($('#pl')){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(0,Math.min(palItems.length-1,palSel+(e.key==='ArrowDown'?1:-1)));drawPal()}if(e.key==='Enter'){e.preventDefault();runPal(palSel)}}
+});
+const _ot=openTicket;openTicket=function(id){const k=!!document.querySelector('.drawer');_ot(id);if(k)document.querySelectorAll('.drawer,.scrim').forEach(e=>e.style.animation='none')};
+
+function pReport(){
+  const r=C.rep,mx=Math.max(...r.weeks),W=['Sep 1–7','Sep 8–14','Sep 15–21','Sep 22–30'];
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">Service report · ${C.nick} · September 2026</div><h1>How we performed for you</h1><p class="sub" style="margin:6px 0 0">Sample numbers. In the real app these come live from your tickets only.</p></div><span class="grow"></span><label class="field"><span class="k">Month</span><select aria-label="Month"><option>September 2026</option><option>August 2026</option></select></label><button class="btn" data-act="toast" data-m="PDF downloaded (sample).">Download PDF</button><button class="btn primary" data-act="toast" data-m="Report emailed to your team (sample).">${ic('mail',16)} Email to my team</button></div>
+  <div class="rk">
+   <div class="rkc">${ring(r.met[0]/r.met[1],'var(--green)',Math.round(r.met[0]/r.met[1]*100)+'%')}<div><div class="lb">Targets met</div><small>${r.met[0]} of ${r.met[1]} tickets on time</small></div></div>
+   <div class="rkc"><div><div class="big">${r.avg}</div><div class="lb">Average first reply</div><small>Fastest: ${r.fast}</small></div></div>
+   <div class="rkc"><div><div class="big">${r.res}</div><div class="lb">Tickets resolved</div><small><span class="up">▲ ${r.up}</span> compared with August</small></div></div>
+   <div class="rkc">${ring(r.sat/5,'#c4861c',r.sat)}<div><div class="lb">Satisfaction</div><small>Out of 5, from ${r.n} ratings</small></div></div></div>
+  <div class="cols">
+   <section class="panel" style="padding-bottom:16px"><div class="ph"><h2>Tickets resolved per week</h2></div><div class="bars">${r.weeks.map((v,i)=>`<div class="bc"><span class="v">${v}</span><span class="b" style="height:${v/mx*82}%;animation-delay:${i*90}ms"></span></div>`).join('')}</div><div class="blab">${W.map(l=>`<span>${l}</span>`).join('')}</div></section>
+   <section class="panel" style="padding-bottom:12px"><div class="ph"><h2>Response targets by severity</h2></div><table class="slat"><thead><tr><th>Severity</th><th>Tickets</th><th>Target</th><th>Average</th><th>On time</th></tr></thead><tbody>${r.sev.map(([sv,n,tg,a,ok])=>`<tr><td><span class="pill sv-${sv}">${sv}</span></td><td><b>${n}</b></td><td class="muted">${tg}</td><td>${a}</td><td style="white-space:nowrap"><span class="meter"><i style="width:${ok/n*100}%;${ok<n?'background:#c4861c':''}"></i></span><b>${ok}/${n}</b></td></tr>`).join('')}</tbody></table></section></div>
+  <div class="hl">
+   <div class="hlc"><div class="ki">${ic('zap',18)}</div><b>Fastest fix</b><span>${r.h[0]}</span></div>
+   <div class="hlc"><div class="ki">${ic('layers',18)}</div><b>Most reported module</b><span>${r.h[1]}</span></div>
+   <div class="hlc"><div class="ki">${ic('clock',18)}</div><b>Your answers to the team</b><span>${r.h[2]}</span></div></div>`;
+}
+function pSetup(){
+  const card=c=>{const open=c.T.filter(t=>t.status!=='closed').length,dep=c.D.filter(d=>d.status==='open').length;
+   return `<section class="panel" style="padding:20px">
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="lg" style="width:46px;height:46px;border-radius:14px;background:${c.grad};color:#fff;display:grid;place-items:center;font-family:var(--serif);font-size:19px">${c.short}</div><div><h2 style="font-size:22px">${c.name}</h2><span class="muted">Project: <b style="color:var(--ink)">${c.project}</b> · Key contact: ${c.contact} (${c.email})</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><span class="timer">${ic('inbox',12)} ${open} open tickets</span><span class="timer warn">${ic('link',12)} ${dep} waiting on client</span><span class="timer" style="background:#eaeef4;color:#44546b">${ic('lock',12)} Data isolated</span></div>
+    <div class="sect" style="margin-top:0">Dedicated technical team</div>
+    ${c.team.map(([n,r])=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)">${av(n,30)}<b style="flex:1">${n}</b><span class="pill pcat">${r}</span><span class="muted" style="font-size:12px;width:150px;text-align:right">${r==='Project Manager'?'Escalations · CC on all':r==='QA'?'Tests fixes before review':'Gets new tickets'}</span></div>`).join('')}
+    <div class="sect">Modules</div><div style="display:flex;gap:6px;flex-wrap:wrap">${c.modules.map(m=>`<span class="pill pcat">${m}</span>`).join('')}</div>
+    <div class="sect">Email routing</div>
+    <div class="desc" style="font-size:13px"><b>New ticket:</b> ${c.team.filter(x=>x[1]!=='Project Manager').map(x=>x[0]).join(', ')} · CC ${c.team.find(x=>x[1]==='Project Manager')[0]}<br><b>Showstopper:</b> whole team + PM, marked urgent<br><b>Client reply:</b> the person who raised the request</div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn sm" data-act="toast" data-m="Edit team (sample).">Edit team</button><button class="btn sm" data-act="toast" data-m="Edit modules (sample).">Edit modules</button><button class="btn sm" data-act="toast" data-m="Edit routing (sample).">Edit routing</button></div></section>`};
+  $('#page').innerHTML=`<div class="lhead"><div><div class="kicker">Admin · PM only</div><h1>Clients & teams</h1><p class="sub" style="margin:6px 0 0">Each client has its own project, modules and dedicated team. Clients never see each other's data.</p></div><span class="grow"></span><button class="btn primary" data-act="toast" data-m="Add client wizard (sample).">${ic('plus',16)} Add client</button></div>
+   <div class="banner ok" style="margin-bottom:18px">${ic('lock',20)}<div><b>How access works</b>A client user sees only their own company's tickets. A developer sees only the clients they are assigned to. The PM (Vignesh) sees all clients.</div></div>
+   <div class="cols" style="grid-template-columns:1fr 1fr">${card(CL.jc)}${card(CL.am)}</div>`;
+}
+render();
+</script>
+</body>
+</html>

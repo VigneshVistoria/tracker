@@ -102,11 +102,11 @@
   color: inherit;
   margin-bottom: var(--space-2);
   background: var(--color-surface);
-  transition: box-shadow 0.15s ease, transform 0.1s ease;
+  transition: box-shadow 0.15s ease, transform var(--ds-card-transition, 0.1s ease);
 }
 .issueRow:hover {
   box-shadow: var(--ds-shadow-md);
-  transform: translateY(-1px);
+  transform: var(--ds-card-lift, translateY(-1px));
 }
 .issueRow:focus-visible {
   outline: none;
@@ -1137,12 +1137,12 @@ td.empty::before,
 /* Hold/Closed (added 2026-09) - --ds-* tokens directly rather than a new
    legacy --color-* alias, per STYLE.md; see taskTableShared.js's
    LEGEND_ITEMS comment. */
-.rowTintHold { background: var(--ds-color-info-tint); }
+.rowTintHold { background: var(--status-hold-tint, var(--ds-color-info-tint)); }
 .rowTintClosed { background: var(--ds-color-gray-300); }
 /* PM review gate (2026-10-13). */
 .rowTintPmReview { background: var(--ds-color-warning-tint); }
 .rowTintPmFeedback { background: var(--ds-color-error-tint); }
-.rowTintReturnedToQa { background: var(--ds-color-primary-100); }
+.rowTintReturnedToQa { background: var(--status-returned-tint, var(--ds-color-primary-100)); }
 
 .statusLegend {
   display: flex;
@@ -1279,11 +1279,11 @@ td.empty::before,
   border-radius: var(--radius-md);
   padding: var(--space-4);
   cursor: pointer;
-  transition: box-shadow 0.15s ease, transform 0.1s ease;
+  transition: box-shadow 0.15s ease, transform var(--ds-card-transition, 0.1s ease);
 }
 .taskTile:hover {
   box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  transform: var(--ds-card-lift, translateY(-1px));
 }
 /* Same focus-visible pattern as dashboard.module.css's .statStripSegment -
    the tile is a div with role="button"/tabIndex (TeamTaskWorkboard's
@@ -1298,11 +1298,11 @@ td.empty::before,
 .taskTile.railTeal { border-left-color: var(--color-teal); }
 .taskTile.railAmber { border-left-color: var(--color-amber); }
 .taskTile.railSlate { border-left-color: var(--color-slate); }
-.taskTile.railHold { border-left-color: var(--ds-color-info); }
+.taskTile.railHold { border-left-color: var(--status-hold, var(--ds-color-info)); }
 .taskTile.railClosed { border-left-color: var(--ds-color-gray-500); }
 .taskTile.railPmReview { border-left-color: var(--ds-color-warning); }
 .taskTile.railPmFeedback { border-left-color: var(--ds-color-error); }
-.taskTile.railReturnedToQa { border-left-color: var(--ds-color-primary-500); }
+.taskTile.railReturnedToQa { border-left-color: var(--status-returned, var(--ds-color-primary-500)); }
 .taskTile.railDependency { border-left-color: var(--ds-color-warning); }
 
 /* "Filed by Salman on #98 ..." under a dependency's tile/table Title

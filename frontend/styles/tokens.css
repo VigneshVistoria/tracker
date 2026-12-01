@@ -328,3 +328,133 @@
   --space-6: 36px;
   --space-8: 52px;
 }
+
+/* ============================================================
+   NEW_UI "Indigo" refresh (planned + approved 2026-11-14) - only
+   active when lib/featureFlags.js NEW_UI is on, which sets
+   data-ui="indigo" on <html> (pages/_document.js). With the switch
+   OFF nothing below matches, so the warm/dark themes are unchanged.
+   Same Calm layout/spacing: only colour, card radius/shadow and the
+   heading font change. Status colours are pinned to their current
+   warm values in globals.css so they stay exactly as they are.
+
+   Contrast (WCAG 2.1 AA, text ≥4.5:1, focus outline ≥3:1), checked
+   2026-11-14:
+     light  #0f172a / #475569 / #5b6779 text on #fff, #f8fafc, #f1f5f9,
+            #eef2ff, #e0e7ff: lowest 4.66 (muted on #e0e7ff)
+            #4f46e5 links/buttons: 5.10-6.29; #4338ca 6.41-7.90
+            focus outline #4f46e5 vs surfaces: 5.74-6.29
+     dark   #f1f5f9 / #cbd5e1 / #94a3b8 text on #0f1115, #171a21,
+            #13161c, indigo tints: lowest 5.23 (muted on #282b55)
+            #a5b4fc links 6.72-9.48; white on #4f46e5 6.29
+            focus outline #818cf8 vs surfaces: 5.84-6.33
+   #6366f1 (brand) is 4.47:1 on white - decorative only (icons,
+   rails, gradients), never text or a button fill.
+   ============================================================ */
+:root[data-ui='indigo'][data-theme='warm'] {
+  --ds-color-primary-50: #eef2ff; /* brand-soft */
+  --ds-color-primary-100: #e0e7ff;
+  --ds-color-primary-200: #c7d2fe;
+  --ds-color-primary-300: #a5b4fc;
+  --ds-color-primary-400: #818cf8;
+  --ds-color-primary-500: #6366f1; /* brand: decorative only */
+  --ds-color-primary-600: #4f46e5; /* buttons, links, focus */
+  --ds-color-primary-700: #4338ca; /* hover / active */
+  --ds-color-primary-800: #3730a3;
+  --ds-color-primary-900: #312e81;
+
+  /* Cool grey neutrals (slate) instead of the warm off-whites. */
+  --ds-bg-canvas: #f8fafc;
+  --ds-bg-surface: #ffffff;
+  --ds-bg-surface-sunken: #f1f5f9;
+  --ds-bg-overlay: rgba(15, 23, 42, 0.42);
+
+  --ds-text-primary: #0f172a;
+  --ds-text-secondary: #475569;
+  --ds-text-muted: #5b6779;
+  --ds-text-on-primary: #ffffff;
+  --ds-text-link: var(--ds-color-primary-600);
+  --ds-text-link-hover: var(--ds-color-primary-700);
+
+  --ds-border: #e2e8f0;
+  --ds-border-strong: #cbd5e1;
+  --ds-border-focus: var(--ds-color-primary-600);
+
+  --ds-color-info: var(--ds-color-primary-600);
+  --ds-color-info-dark: var(--ds-color-primary-800);
+  --ds-color-info-tint: var(--ds-color-primary-50);
+
+  /* Card shadow (soft, diffuse) - --ds-shadow-sm is what every card,
+     tile and table container uses. */
+  --ds-shadow-sm: 0 4px 24px rgba(0, 0, 0, 0.06);
+  --ds-shadow-md: 0 8px 28px rgba(15, 23, 42, 0.1);
+  /* Soft 3px glow; the solid 2px outline comes from :focus-visible. */
+  --ds-shadow-focus: 0 0 0 3px rgba(99, 102, 241, 0.25);
+
+  --ds-sidebar-bg: #ffffff;
+  --ds-sidebar-active-bg: var(--ds-color-primary-50);
+}
+
+:root[data-ui='indigo'][data-theme='dark'] {
+  /* Low steps are dark indigo tints (backgrounds); 600/700 stay the
+     button fills; 800/900 are the light steps used as text on tints. */
+  --ds-color-primary-50: #1b1d33;
+  --ds-color-primary-100: #212445;
+  --ds-color-primary-200: #282b55;
+  --ds-color-primary-300: #a5b4fc;
+  --ds-color-primary-400: #818cf8;
+  --ds-color-primary-500: #6366f1;
+  --ds-color-primary-600: #4f46e5;
+  --ds-color-primary-700: #4338ca;
+  --ds-color-primary-800: #a5b4fc;
+  --ds-color-primary-900: #c7d2fe;
+
+  --ds-bg-canvas: #0f1115;
+  --ds-bg-surface: #171a21;
+  --ds-bg-surface-sunken: #13161c;
+  --ds-bg-overlay: rgba(0, 0, 0, 0.6);
+
+  --ds-text-primary: #f1f5f9;
+  --ds-text-secondary: #cbd5e1;
+  --ds-text-muted: #94a3b8;
+  --ds-text-on-primary: #ffffff;
+  --ds-text-link: #a5b4fc;
+  --ds-text-link-hover: #c7d2fe;
+
+  --ds-border: #262b36;
+  --ds-border-strong: #353c4a;
+  --ds-border-focus: #818cf8;
+
+  --ds-color-info: #818cf8;
+  --ds-color-info-dark: #a5b4fc;
+  --ds-color-info-tint: rgba(129, 140, 248, 0.16);
+
+  --ds-shadow-sm: 0 4px 24px rgba(0, 0, 0, 0.35);
+  --ds-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --ds-shadow-focus: 0 0 0 3px rgba(129, 140, 248, 0.35);
+
+  --ds-sidebar-bg: #0f1115;
+  --ds-sidebar-active-bg: #22253f;
+  /* Sidebar count badge text (appshell .navCount) - primary-700 is a
+     button fill here, 1.91:1 on the badge; this is 7.58:1. */
+  --ds-nav-count-fg: #a5b4fc;
+}
+
+/* Shared by both modes: 16px cards (every card/tile/panel uses lg or
+   xl), 200ms ease for the card hover lift. Buttons/inputs (sm/md)
+   keep their current radius. */
+:root[data-ui='indigo'][data-theme='warm'],
+:root[data-ui='indigo'][data-theme='dark'] {
+  --ds-radius-lg: 16px;
+  --ds-radius-xl: 16px;
+  --ds-card-lift: translateY(-2px);
+  --ds-card-transition: 200ms ease;
+}
+
+/* Clickable-card lift off for users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui='indigo'][data-theme='warm'],
+  :root[data-ui='indigo'][data-theme='dark'] {
+    --ds-card-lift: none;
+  }
+}

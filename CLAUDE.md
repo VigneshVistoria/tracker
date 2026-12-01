@@ -25,4 +25,11 @@ See `PROJECT.md` §4 for the full technical writeup.
 - Only change the files I mention unless I say otherwise.
 - Keep changes small. Don't refactor unrelated code.
 - Ask me before adding new libraries.
-- After a change, run the tests once (`cd backend && npm test`). Don't loop more than twice.
+- After a change, run the backend tests once, **always in batches - never the full suite in one go** (a single `npm test` run hits the Node heap limit partway through and aborts). Don't loop more than twice. Cover every file - both `test/*.spec.ts` and `test/*.e2e-spec.ts` (75 files as of 2026-11-13):
+
+  ```
+  cd backend
+  ls test/*.spec.ts test/*.e2e-spec.ts | sort -u > /tmp/test-files.txt
+  split -n l/8 -d /tmp/test-files.txt /tmp/test-batch-
+  for b in /tmp/test-batch-0*; do echo "=== $b"; npx jest --runInBand $(cat $b) 2>&1 | grep -E "^(Tests|Test Suites):|^FAIL "; done
+  ```

@@ -32,7 +32,7 @@
   width: 30px;
   height: 30px;
   border-radius: var(--radius-sm);
-  background: var(--color-amber);
+  background: var(--color-brand, var(--color-amber));
   color: #fff;
   display: flex;
   align-items: center;
@@ -73,8 +73,8 @@
 
 .input:focus {
   outline: none;
-  border-color: var(--color-amber);
-  box-shadow: 0 0 0 3px var(--color-amber-tint);
+  border-color: var(--color-brand, var(--color-amber));
+  box-shadow: 0 0 0 3px var(--color-brand-tint, var(--color-amber-tint));
 }
 
 .button {
@@ -83,7 +83,7 @@
   margin-top: var(--space-2);
   border: none;
   border-radius: var(--radius-md);
-  background: var(--color-amber);
+  background: var(--color-brand, var(--color-amber));
   color: #fff;
   font-size: 0.95rem;
   font-weight: 700;
@@ -122,7 +122,7 @@
 }
 
 .footer a {
-  color: var(--color-amber-dark);
+  color: var(--color-brand-dark, var(--color-amber-dark));
   text-decoration: none;
   font-weight: 600;
 }

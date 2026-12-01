@@ -61,11 +61,11 @@
   display: block;
   width: 100%;
   cursor: pointer;
-  transition: box-shadow 0.15s ease, transform 0.1s ease;
+  transition: box-shadow 0.15s ease, transform var(--ds-card-transition, 0.1s ease);
 }
 .statCardButton { border-radius: var(--ds-radius-lg); }
 .statCardButton:hover .statCard { box-shadow: var(--ds-shadow-md); border-color: var(--ds-border-strong); }
-.statCardButton:hover { transform: translateY(-1px); }
+.statCardButton:hover { transform: var(--ds-card-lift, translateY(-1px)); }
 .statCardButton:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
 /* Selected drill-down card: tinted surface + accent border (not colour
    alone - aria-expanded carries the state for assistive tech). */
@@ -224,11 +224,11 @@
   color: var(--color-ink);
   font-weight: 600;
   font-size: 0.92rem;
-  transition: box-shadow 0.15s ease, transform 0.1s ease;
+  transition: box-shadow 0.15s ease, transform var(--ds-card-transition, 0.1s ease);
 }
 .quickLink:hover {
   box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  transform: var(--ds-card-lift, translateY(-1px));
 }
 
 /* Neutral, not amber - amber is reserved for primary CTAs (e.g. "+ New

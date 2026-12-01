@@ -104,10 +104,10 @@
   box-shadow: var(--ds-shadow-sm);
   color: var(--ds-text-primary);
   text-decoration: none;
-  transition: transform var(--ds-transition-fast), box-shadow var(--ds-transition-fast), border-color var(--ds-transition-fast);
+  transition: transform var(--ds-card-transition, var(--ds-transition-fast)), box-shadow var(--ds-transition-fast), border-color var(--ds-transition-fast);
 }
 .tile:hover {
-  transform: translateY(-2px);
+  transform: var(--ds-card-lift, translateY(-2px));
   box-shadow: var(--ds-shadow-md);
   border-color: var(--ds-border-strong);
 }
@@ -441,11 +441,13 @@
   border-radius: var(--ds-radius-md);
   color: var(--ds-text-primary);
   text-decoration: none;
-  transition: background-color var(--ds-transition-fast), border-color var(--ds-transition-fast);
+  transition: background-color var(--ds-transition-fast), border-color var(--ds-transition-fast), transform var(--ds-card-transition, 0s);
 }
 .shortcut:hover {
   background: var(--ds-bg-surface-sunken);
   border-color: var(--ds-border-strong);
+  /* NEW_UI: clickable card, so it lifts; no movement with the switch off. */
+  transform: var(--ds-card-lift, none);
 }
 .shortcut:focus-visible {
   outline: none;

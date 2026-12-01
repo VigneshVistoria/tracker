@@ -1,0 +1,302 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Tracker storage on AWS (2026-10-18): off-site copies of the daily
+  database backups, defect video clips (QA mobile app), the server's own
+  IAM role (no access keys), and backup failure alerts. Two separate
+  private buckets; the role gets only what each needs.
+
+# Deploy once, from AWS CloudShell in eu-north-1 (where the server runs):
+#   aws cloudformation deploy --region eu-north-1 --stack-name tracker-storage \
+#     --template-file tracker-storage.yaml --capabilities CAPABILITY_NAMED_IAM \
+#     --parameter-overrides AlertEmail=you@example.com
+# then attach the role to the Tracker EC2 instance:
+#   aws ec2 associate-iam-instance-profile --region eu-north-1 \
+#     --instance-id <instance-id> --iam-instance-profile Name=tracker-server
+# and confirm the SNS subscription from the email AWS sends.
+# Replaces infra/backup-offsite.yaml, which was never deployed.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Address that receives backup failure / missed-backup alerts.
+  BackupRetentionDays:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    Description: Days S3 keeps each database backup before deleting it.
+  VideoSafetyNetDays:
+    Type: Number
+    Default: 365
+    MinValue: 30
+    Description: >
+      Backstop only - S3 deletes any video clip older than this. The real
+      retention is the Tracker's "Video retention days" setting (default 90
+      days after the ticket is Pass/Junk/Closed), applied by the app.
+
+Resources:
+  # ---------------- Database backups ----------------
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    # Keep the backups even if this stack is deleted.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'vistoria-tracker-db-backups-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      # An accidental overwrite of a backup keeps the original.
+      VersioningConfiguration:
+        Status: Enabled
+      # Retention is by age, enforced by S3 itself - the server has no
+      # delete permission on this bucket at all.
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-backups
+            Status: Enabled
+            ExpirationInDays: !Ref BackupRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref BackupRetentionDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt BackupBucket.Arn
+              - !Sub '${BackupBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # ---------------- Defect video clips ----------------
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    # Clips are evidence on tickets - keep them if the stack is deleted.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'vistoria-tracker-media-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      # No versioning on purpose: when retention deletes a clip, it is gone.
+      LifecycleConfiguration:
+        Rules:
+          - Id: video-safety-net
+            Status: Enabled
+            Prefix: videos/
+            ExpirationInDays: !Ref VideoSafetyNetDays
+          # Resumable uploads that were never finished (phone lost, upload
+          # abandoned) leave hidden parts behind - clear them after a day.
+          - Id: abort-unfinished-uploads
+            Status: Enabled
+            Prefix: ''
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      # Only the Tracker web app may read/upload from a browser (signed
+      # links); the phone app does not need CORS.
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - 'https://tracker.vistoriasystems.com'
+            AllowedMethods: [GET, HEAD, PUT]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [ETag]
+            MaxAge: 3600
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt MediaBucket.Arn
+              - !Sub '${MediaBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # ---------------- Alerts ----------------
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: tracker-backup-alerts
+      DisplayName: Tracker backups
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  # Catches what db-backup.sh can't report itself: cron not running, the
+  # server down, the script dying before it can alert. Missing data counts
+  # as breaching, so "no successful backup in the last day" alarms.
+  MissedBackupAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: tracker-backup-missed
+      AlarmDescription: No successful Tracker database backup in the last 24 hours.
+      Namespace: Tracker/Backups
+      MetricName: BackupSucceeded
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+        - !Ref AlertTopic
+      OKActions:
+        - !Ref AlertTopic
+
+  # ---------------- The server's role (no access keys) ----------------
+  # An EC2 instance can have only one role, so backups and videos share
+  # it - each with only the actions it needs, on its own bucket and
+  # folder, and explicit denies so a compromised server can neither wipe
+  # the backups nor loosen either bucket's settings.
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tracker-server
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: 'sts:AssumeRole'
+      Policies:
+        - PolicyName: tracker-backups
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: UploadAndReadBackups
+                Effect: Allow
+                Action:
+                  - 's3:PutObject'
+                  - 's3:GetObject'
+                Resource: !Sub '${BackupBucket.Arn}/tracker-db/*'
+              - Sid: ListBackups
+                Effect: Allow
+                Action: 's3:ListBucket'
+                Resource: !GetAtt BackupBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: 'tracker-db/*'
+              - Sid: NeverDeleteBackupsOrLoosenSettings
+                Effect: Deny
+                Action:
+                  - 's3:DeleteObject'
+                  - 's3:DeleteObjectVersion'
+                  - 's3:PutLifecycleConfiguration'
+                  - 's3:PutBucketVersioning'
+                  - 's3:PutBucketPolicy'
+                  - 's3:DeleteBucketPolicy'
+                  - 's3:PutBucketPublicAccessBlock'
+                  - 's3:PutEncryptionConfiguration'
+                  - 's3:DeleteBucket'
+                Resource:
+                  - !GetAtt BackupBucket.Arn
+                  - !Sub '${BackupBucket.Arn}/*'
+              - Sid: SendAlerts
+                Effect: Allow
+                Action: 'sns:Publish'
+                Resource: !Ref AlertTopic
+              - Sid: ReportBackupSuccess
+                Effect: Allow
+                Action: 'cloudwatch:PutMetricData'
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: 'Tracker/Backups'
+        - PolicyName: tracker-videos
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # Upload (incl. resumable multipart), signed playback links,
+              # and deletion by the app's retention job - videos/ only.
+              - Sid: ManageVideoClips
+                Effect: Allow
+                Action:
+                  - 's3:PutObject'
+                  - 's3:GetObject'
+                  - 's3:DeleteObject'
+                  - 's3:AbortMultipartUpload'
+                  - 's3:ListMultipartUploadParts'
+                Resource: !Sub '${MediaBucket.Arn}/videos/*'
+              - Sid: ListVideoClips
+                Effect: Allow
+                Action:
+                  - 's3:ListBucket'
+                  - 's3:ListBucketMultipartUploads'
+                Resource: !GetAtt MediaBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: 'videos/*'
+              - Sid: NeverLoosenVideoBucket
+                Effect: Deny
+                Action:
+                  - 's3:PutLifecycleConfiguration'
+                  - 's3:PutBucketVersioning'
+                  - 's3:PutBucketPolicy'
+                  - 's3:DeleteBucketPolicy'
+                  - 's3:PutBucketPublicAccessBlock'
+                  - 's3:PutEncryptionConfiguration'
+                  - 's3:PutBucketCORS'
+                  - 's3:DeleteBucket'
+                Resource:
+                  - !GetAtt MediaBucket.Arn
+                  - !Sub '${MediaBucket.Arn}/*'
+
+  ServerInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: tracker-server
+      Roles:
+        - !Ref ServerRole
+
+Outputs:
+  BackupBucketName:
+    Description: Value for BACKUP_S3_BUCKET in backend/.env
+    Value: !Ref BackupBucket
+  MediaBucketName:
+    Description: Value for MEDIA_S3_BUCKET in backend/.env
+    Value: !Ref MediaBucket
+  AlertTopicArn:
+    Description: Value for BACKUP_SNS_TOPIC_ARN in backend/.env
+    Value: !Ref AlertTopic
+  InstanceProfileName:
+    Description: Attach to the Tracker EC2 instance
+    Value: !Ref ServerInstanceProfile
